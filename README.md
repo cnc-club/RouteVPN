@@ -92,7 +92,7 @@
 Обе версии собираются на Mac с Apple Silicon под macOS 26. Нужны Command Line Tools, Go 1.26.12 или совместимая более новая версия, `librsvg`, ImageMagick, `curl`, `unzip` и `zip`. Сборка загружает модули Go, утилиту `rsrc` и два официальных архива sing-box. Версии и SHA-256 закреплены в [скрипте сборки](scripts/build.sh).
 
 ```sh
-./scripts/build.sh
+bash scripts/build.sh
 ```
 
 Результат — `dist/RouteVPN.app`, `RouteVPN-macOS-arm64.zip` и `RouteVPN-Windows-x64.zip`. В сборки включены лицензии и сведения о компонентах.
