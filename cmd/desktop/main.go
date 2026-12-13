@@ -1,0 +1,450 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"routevpn/internal/control"
+	"routevpn/internal/tunnel"
+)
+
+//go:embed ui.html
+var ui string
+var nonce = control.Token()
+var app App
+
+type Profile struct{ ID, Name, Kind, Server string }
+type Settings struct {
+	Profiles []Profile
+	Selected string
+	Rules    []string
+	Auto     bool
+}
+type State struct {
+	Settings
+	Status, Message string
+	Since           int64
+	Pending         bool
+	Bypass          bool
+	Login           bool
+	Monitoring      bool
+	Report          string
+}
+type App struct {
+	sync.Mutex
+	State
+	file    string
+	blocked bool
+	session *session
+}
+type session struct {
+	cancel   context.CancelFunc
+	conn     net.Conn
+	done     chan struct{}
+	rules    []string
+	stopping bool
+}
+type request struct {
+	Token, Action, Value, Name string
+	Rules                      []string
+}
+type reply struct {
+	State   State
+	Error   string
+	Preview []string
+}
+
+var loginErr = errors.New("Система не разрешила запуск при входе. Проверьте настройки автозапуска.")
+var busy = errors.New("Сначала отключите VPN для смены профиля.")
+var saveError = errors.New("Не удалось записать настройки RouteVPN.")
+var secretError = errors.New("Не удалось открыть хранилище ключей. Разрешите доступ к профилю или добавьте его заново.")
+var bypassPath string
+var dataDir string
+
+func main() {
+	runtime.LockOSThread()
+	if len(os.Args) == 2 && (os.Args[1] == "--enable-login" || os.Args[1] == "--login-status") {
+		if os.Args[1] == "--enable-login" {
+			if err := setLogin(true); err != nil {
+				println(err.Error())
+				os.Exit(1)
+			}
+		}
+		if !getLogin() {
+			println("Login item disabled")
+			os.Exit(2)
+		}
+		println("Login item enabled")
+		return
+	}
+	base, e := os.UserConfigDir()
+	if e != nil {
+		alert("Не удалось открыть папку настроек.")
+		return
+	}
+	dataDir = filepath.Join(base, "RouteVPN")
+	if os.MkdirAll(dataDir, 0700) != nil {
+		alert(saveError.Error())
+		return
+	}
+	unlock, e := lockInstance()
+	if e != nil {
+		alert("RouteVPN уже открыт или папка настроек недоступна.")
+		return
+	}
+	defer unlock()
+	bypassPath = filepath.Join(base, "VPNBypass", "config.json")
+	app.load(filepath.Join(dataDir, "settings.json"))
+	app.Login = getLogin()
+	if app.Auto && !app.blocked {
+		go func() {
+			app.Lock()
+			defer app.Unlock()
+			if e := app.connect(); e != nil {
+				app.Message = e.Error()
+			}
+		}()
+	}
+	runWindow(strings.ReplaceAll(ui, "__TOKEN__", nonce))
+	app.Lock()
+	s := app.session
+	app.disconnect()
+	app.Unlock()
+	if s != nil {
+		select {
+		case <-s.done:
+		case <-time.After(6 * time.Second):
+		}
+	}
+}
+
+func (a *App) load(file string) {
+	a.file = file
+	a.Status = "off"
+	if _, e := os.Stat(bypassPath); e == nil {
+		a.Bypass = true
+	}
+	b, e := os.ReadFile(file)
+	if os.IsNotExist(e) {
+		return
+	}
+	var settings Settings
+	if e == nil {
+		e = json.Unmarshal(b, &settings)
+	}
+	if e == nil {
+		settings.Rules, e = tunnel.Rules(settings.Rules)
+	}
+	for _, p := range settings.Profiles {
+		if len(p.ID) != 48 || strings.Trim(p.ID, "0123456789abcdef") != "" {
+			e = saveError
+		}
+	}
+	if e != nil {
+		a.blocked = true
+		a.Message = "Файл settings.json повреждён. Сохраните его копию и переименуйте перед новым запуском."
+		return
+	}
+	a.Settings = settings
+}
+
+func (a *App) save(next Settings) error {
+	if a.blocked {
+		return saveError
+	}
+	b, e := json.MarshalIndent(next, "", "  ")
+	if e != nil {
+		return saveError
+	}
+	f, e := os.CreateTemp(filepath.Dir(a.file), "settings-*.tmp")
+	if e != nil {
+		return saveError
+	}
+	defer os.Remove(f.Name())
+	_, e = f.Write(b)
+	if f.Close() != nil || e != nil || os.Rename(f.Name(), a.file) != nil {
+		return saveError
+	}
+	a.Settings = next
+	if a.session != nil {
+		a.Pending = !slices.Equal(next.Rules, a.session.rules)
+	}
+	return nil
+}
+func (a *App) profile(id string) int {
+	return slices.IndexFunc(a.Profiles, func(p Profile) bool { return p.ID == id })
+}
+func (a *App) action(q request, r *reply) error {
+	next := a.Settings
+	switch q.Action {
+	case "state":
+		a.Login = getLogin()
+		return nil
+	case "inspect":
+		if a.Monitoring {
+			return nil
+		}
+		a.Monitoring = true
+		a.Report = ""
+		running := a.session
+		rules := a.Rules
+		live := running != nil && !running.stopping && (a.Status == "online" || a.Status == "conflict" || a.Status == "offline")
+		if live {
+			rules = running.rules
+		}
+		go func() {
+			result := tunnel.Inspect(q.Value, rules, live)
+			a.Lock()
+			defer a.Unlock()
+			a.Monitoring = false
+			if a.session != running {
+				a.Report = "Состояние VPN изменилось. Проверьте ещё раз."
+			} else {
+				a.Report = result
+			}
+		}()
+		return nil
+	case "add":
+		if a.session != nil {
+			return busy
+		}
+		p, e := tunnel.Parse(q.Value)
+		if e != nil {
+			return e
+		}
+		name := tunnel.Name(q.Name)
+		if name == "" {
+			name = p.Name
+		}
+		id := control.Token()
+		if e := putSecret(id, q.Value); e != nil {
+			return secretError
+		}
+		next.Profiles = append(slices.Clone(next.Profiles), Profile{id, name, p.Kind, p.Server})
+		next.Selected = id
+		if e := a.save(next); e != nil {
+			deleteSecret(id)
+			return e
+		}
+		a.Message = ""
+		return nil
+	case "remove", "select":
+		if a.session != nil {
+			return busy
+		}
+		i := a.profile(q.Value)
+		if i < 0 {
+			return errors.New("Профиль не найден.")
+		}
+		if q.Action == "select" {
+			next.Selected = q.Value
+		} else {
+			next.Profiles = slices.Delete(slices.Clone(a.Profiles), i, i+1)
+			if len(next.Profiles) == 0 {
+				next.Auto = false
+				next.Selected = ""
+			} else if q.Value == a.Selected {
+				next.Selected = next.Profiles[0].ID
+			}
+		}
+		old := a.Settings
+		if e := a.save(next); e != nil {
+			return e
+		}
+		if q.Action == "remove" && deleteSecret(q.Value) != nil {
+			a.save(old)
+			return secretError
+		}
+		a.Message = ""
+		return nil
+	case "login":
+		err := setLogin(q.Value == "yes")
+		a.Login = getLogin()
+		return err
+	case "auto":
+		next.Auto = q.Value == "yes" && len(next.Profiles) > 0
+	case "rules":
+		values, e := tunnel.Rules(q.Rules)
+		if e != nil {
+			return e
+		}
+		next.Rules = values
+	case "preview":
+		if q.Value == "" {
+			b, e := os.ReadFile(bypassPath)
+			if e != nil {
+				return errors.New("Файл настроек VPN Bypass недоступен.")
+			}
+			q.Value = string(b)
+		}
+		var e error
+		r.Preview, e = tunnel.Bypass([]byte(q.Value))
+		return e
+	case "connect":
+		return a.connect()
+	case "stop":
+		a.disconnect()
+		return nil
+	case "apply":
+		if a.session == nil || a.session.conn == nil || a.session.stopping {
+			return busy
+		}
+		raw, e := readSecret(a.Selected)
+		if e != nil {
+			return secretError
+		}
+		if e := a.session.send(raw, a.Rules); e != nil {
+			a.disconnect()
+			return control.Denied
+		}
+		a.Pending = false
+		a.Status = "starting"
+		a.Since = 0
+		return nil
+	case "account":
+		openAccount()
+		return nil
+	default:
+		return errors.New("Команда недоступна.")
+	}
+	return a.save(next)
+}
+
+func dispatch(input string) string {
+	var q request
+	if len(input) > 2048*1024 || json.Unmarshal([]byte(input), &q) != nil || q.Token != nonce {
+		return "{}"
+	}
+	app.Lock()
+	defer app.Unlock()
+	var r reply
+	if e := app.action(q, &r); e != nil {
+		r.Error = e.Error()
+	}
+	r.State = app.State
+	b, _ := json.Marshal(r)
+	return string(b)
+}
+
+func (s *session) send(raw string, rules []string) error {
+	s.rules = slices.Clone(rules)
+	s.conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
+	return json.NewEncoder(s.conn).Encode(tunnel.Request{Profile: raw, Rules: rules})
+}
+
+func (a *App) connect() error {
+	if a.session != nil {
+		return nil
+	}
+	if a.profile(a.Selected) < 0 {
+		return errors.New("Сначала добавьте профиль.")
+	}
+	raw, e := readSecret(a.Selected)
+	if e != nil {
+		return secretError
+	}
+	if _, e := tunnel.Parse(raw); e != nil {
+		return e
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &session{cancel: cancel, done: make(chan struct{}), rules: slices.Clone(a.Rules)}
+	a.session = s
+	a.Status = "authorizing"
+	a.Message = ""
+	a.Since = 0
+	go a.run(ctx, s, raw)
+	return nil
+}
+func (a *App) disconnect() {
+	s := a.session
+	if s == nil || s.stopping {
+		return
+	}
+	s.stopping = true
+	a.Status = "stopping"
+	s.cancel()
+	if s.conn != nil {
+		s.conn.SetDeadline(time.Now().Add(7 * time.Second))
+		if _, e := s.conn.Write([]byte("{}\n")); e != nil {
+			s.conn.Close()
+		}
+	}
+}
+
+func (a *App) run(ctx context.Context, s *session, raw string) {
+	message := "Сетевой модуль завершил работу. Подключитесь заново."
+	defer func() {
+		s.cancel()
+		a.Lock()
+		defer a.Unlock()
+		if s.conn != nil {
+			s.conn.Close()
+		}
+		a.session = nil
+		a.Pending = false
+		a.Since = 0
+		a.Status = "off"
+		if !s.stopping {
+			a.Message = message
+		}
+		close(s.done)
+	}()
+	if tunnel.OtherTunnel() {
+		message = "Другой VPN уже управляет маршрутами. Отключите его перед запуском RouteVPN."
+		return
+	}
+	conn, e := control.Open(ctx)
+	if e != nil {
+		message = e.Error()
+		return
+	}
+	a.Lock()
+	s.conn = conn
+	if s.stopping {
+		a.Unlock()
+		return
+	}
+	e = s.send(raw, a.Rules)
+	a.Pending = false
+	a.Unlock()
+	if e != nil {
+		return
+	}
+	sc := bufio.NewScanner(conn)
+	for sc.Scan() {
+		code := sc.Text()
+		a.Lock()
+		if !s.stopping {
+			switch code {
+			case "online":
+				if a.Since == 0 {
+					a.Since = time.Now().Unix()
+				}
+				a.Status = code
+			case "starting", "retrying", "offline", "conflict":
+				a.Status = code
+				a.Since = 0
+			case "other":
+				message = "Обнаружен другой VPN. Отключите его и попробуйте снова."
+			case "damaged":
+				message = control.Damaged.Error()
+			case "invalid":
+				message = "Ядро отклонило параметры подключения. Проверьте профиль VPN."
+			case "failed":
+				message = "Туннель не запустился. Отключите другие VPN и повторите подключение."
+			}
+		}
+		a.Unlock()
+	}
+}
