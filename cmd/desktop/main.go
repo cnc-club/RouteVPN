@@ -26,10 +26,11 @@ var app App
 
 type Profile struct{ ID, Name, Kind, Server string }
 type Settings struct {
-	Profiles []Profile
-	Selected string
-	Rules    []string
-	Auto     bool
+	Profiles  []Profile
+	Selected  string
+	Rules     []string
+	Auto      bool
+	AllowIPv6 bool
 }
 type State struct {
 	Settings
@@ -49,11 +50,13 @@ type App struct {
 	session *session
 }
 type session struct {
-	cancel   context.CancelFunc
-	conn     net.Conn
-	done     chan struct{}
-	rules    []string
-	stopping bool
+	profile   tunnel.Profile
+	cancel    context.CancelFunc
+	conn      net.Conn
+	done      chan struct{}
+	rules     []string
+	allowIPv6 bool
+	stopping  bool
 }
 type request struct {
 	Token, Action, Value, Name string
@@ -74,6 +77,9 @@ var dataDir string
 
 func main() {
 	runtime.LockOSThread()
+	if len(os.Args) == 2 && serviceCommand(os.Args[1]) {
+		return
+	}
 	if len(os.Args) == 2 && (os.Args[1] == "--enable-login" || os.Args[1] == "--login-status") {
 		if os.Args[1] == "--enable-login" {
 			if err := setLogin(true); err != nil {
@@ -107,7 +113,7 @@ func main() {
 	bypassPath = filepath.Join(base, "VPNBypass", "config.json")
 	app.load(filepath.Join(dataDir, "settings.json"))
 	app.Login = getLogin()
-	if app.Auto && !app.blocked {
+	if app.Auto && !app.blocked && !slices.Contains(os.Args[1:], "--no-connect") {
 		go func() {
 			app.Lock()
 			defer app.Unlock()
@@ -178,7 +184,7 @@ func (a *App) save(next Settings) error {
 	}
 	a.Settings = next
 	if a.session != nil {
-		a.Pending = !slices.Equal(next.Rules, a.session.rules)
+		a.Pending = !slices.Equal(next.Rules, a.session.rules) || next.AllowIPv6 != a.session.allowIPv6
 	}
 	return nil
 }
@@ -199,12 +205,14 @@ func (a *App) action(q request, r *reply) error {
 		a.Report = ""
 		running := a.session
 		rules := a.Rules
+		allowIPv6 := a.AllowIPv6
 		live := running != nil && !running.stopping && (a.Status == "online" || a.Status == "conflict" || a.Status == "offline")
 		if live {
 			rules = running.rules
+			allowIPv6 = running.allowIPv6
 		}
 		go func() {
-			result := tunnel.Inspect(q.Value, rules, live)
+			result := tunnel.Inspect(q.Value, rules, live, allowIPv6)
 			a.Lock()
 			defer a.Unlock()
 			a.Monitoring = false
@@ -272,6 +280,8 @@ func (a *App) action(q request, r *reply) error {
 		err := setLogin(q.Value == "yes")
 		a.Login = getLogin()
 		return err
+	case "ipv4":
+		next.AllowIPv6 = q.Value == "no"
 	case "auto":
 		next.Auto = q.Value == "yes" && len(next.Profiles) > 0
 	case "rules":
@@ -300,11 +310,10 @@ func (a *App) action(q request, r *reply) error {
 		if a.session == nil || a.session.conn == nil || a.session.stopping {
 			return busy
 		}
-		raw, e := readSecret(a.Selected)
-		if e != nil {
-			return secretError
+		if e := a.session.profile.ValidateMode(a.AllowIPv6); e != nil {
+			return e
 		}
-		if e := a.session.send(raw, a.Rules); e != nil {
+		if e := a.session.send("", a.Rules, a.AllowIPv6); e != nil {
 			a.disconnect()
 			return control.Denied
 		}
@@ -337,10 +346,11 @@ func dispatch(input string) string {
 	return string(b)
 }
 
-func (s *session) send(raw string, rules []string) error {
+func (s *session) send(raw string, rules []string, allowIPv6 bool) error {
+	s.allowIPv6 = allowIPv6
 	s.rules = slices.Clone(rules)
 	s.conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
-	return json.NewEncoder(s.conn).Encode(tunnel.Request{Profile: raw, Rules: rules})
+	return json.NewEncoder(s.conn).Encode(tunnel.Request{Profile: raw, Rules: rules, AllowIPv6: allowIPv6, Update: raw == ""})
 }
 
 func (a *App) connect() error {
@@ -350,20 +360,13 @@ func (a *App) connect() error {
 	if a.profile(a.Selected) < 0 {
 		return errors.New("Сначала добавьте профиль.")
 	}
-	raw, e := readSecret(a.Selected)
-	if e != nil {
-		return secretError
-	}
-	if _, e := tunnel.Parse(raw); e != nil {
-		return e
-	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &session{cancel: cancel, done: make(chan struct{}), rules: slices.Clone(a.Rules)}
+	s := &session{cancel: cancel, done: make(chan struct{}), rules: slices.Clone(a.Rules), allowIPv6: a.AllowIPv6}
 	a.session = s
 	a.Status = "authorizing"
 	a.Message = ""
 	a.Since = 0
-	go a.run(ctx, s, raw)
+	go a.run(ctx, s, a.Selected)
 	return nil
 }
 func (a *App) disconnect() {
@@ -382,7 +385,7 @@ func (a *App) disconnect() {
 	}
 }
 
-func (a *App) run(ctx context.Context, s *session, raw string) {
+func (a *App) run(ctx context.Context, s *session, selected string) {
 	message := "Сетевой модуль завершил работу. Подключитесь заново."
 	defer func() {
 		s.cancel()
@@ -404,6 +407,29 @@ func (a *App) run(ctx context.Context, s *session, raw string) {
 		message = "Другой VPN уже управляет маршрутами. Отключите его перед запуском RouteVPN."
 		return
 	}
+	if ctx.Err() != nil {
+		return
+	}
+	raw, e := readSecret(selected)
+	if e != nil {
+		message = secretError.Error()
+		return
+	}
+	p, e := tunnel.Parse(raw)
+	if e != nil {
+		message = e.Error()
+		return
+	}
+	// Keep just the address for mode validation. The worker retains the
+	// profile until disconnect, including while applying new rules.
+	s.profile = tunnel.Profile{Server: p.Server}
+	if e := s.profile.ValidateMode(s.allowIPv6); e != nil {
+		message = e.Error()
+		return
+	}
+	if ctx.Err() != nil {
+		return
+	}
 	conn, e := control.Open(ctx)
 	if e != nil {
 		message = e.Error()
@@ -415,7 +441,12 @@ func (a *App) run(ctx context.Context, s *session, raw string) {
 		a.Unlock()
 		return
 	}
-	e = s.send(raw, a.Rules)
+	if e := s.profile.ValidateMode(a.AllowIPv6); e != nil {
+		message = e.Error()
+		a.Unlock()
+		return
+	}
+	e = s.send(raw, a.Rules, a.AllowIPv6)
 	a.Pending = false
 	a.Unlock()
 	if e != nil {

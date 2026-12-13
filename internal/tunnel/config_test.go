@@ -42,19 +42,21 @@ func TestCore(t *testing.T) {
 	bin := os.Getenv("ROUTEVPN_CORE")
 	for _, input := range []string{Link, WG, strings.Replace(WG, "198.51.100.1", "wg.example.net", 1), strings.Replace(strings.Replace(WG, "10.24.3.1/32", "10.24.3.1/32,fd00:234::1/128", 1), "0.0.0.0/0", "0.0.0.0/0, ::/0", 1), "vless://00112233-4455-4677-8899-aabbccddeeff@example.org:443?security=tls&type=ws&path=%2Fproxy"} {
 		for _, rules := range [][]string{nil, {"example.org", "*.test", "192.0.2.11", "2001:db8::/48"}} {
-			cfg, e := Build(Request{input, rules}, Probe{39232, "test-only"})
-			if e != nil {
-				t.Fatal(e)
-			}
-			var c object
-			if json.Unmarshal(cfg, &c) != nil || c["route"].(object)["final"] != "vpn" || c["dns"].(object)["final"] != "inside" {
-				t.Fatal("wrong defaults")
-			}
-			if bin != "" {
-				cmd := exec.Command(bin, "check", "-c", "stdin")
-				cmd.Stdin = bytes.NewReader(cfg)
-				if out, e := cmd.CombinedOutput(); e != nil {
-					t.Fatalf("%v: %s", e, out)
+			for _, allow := range []bool{false, true} {
+				cfg, e := Build(Request{Profile: input, Rules: rules, AllowIPv6: allow}, Probe{39232, "test-only"})
+				if e != nil {
+					t.Fatal(e)
+				}
+				var c object
+				if json.Unmarshal(cfg, &c) != nil || c["route"].(object)["final"] != "vpn" || c["dns"].(object)["final"] != "inside" {
+					t.Fatal("wrong defaults")
+				}
+				if bin != "" {
+					cmd := exec.Command(bin, "check", "-c", "stdin")
+					cmd.Stdin = bytes.NewReader(cfg)
+					if out, e := cmd.CombinedOutput(); e != nil {
+						t.Fatalf("%v: %s", e, out)
+					}
 				}
 			}
 		}

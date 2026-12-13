@@ -54,6 +54,8 @@ void alertUser(const char *message) {
 @end
 
 @implementation WindowDelegate
+- (void)installService:(id)sender { manageService(0); }
+- (void)uninstallService:(id)sender { manageService(1); }
 - (void)showWindow:(id)sender {
     [NSApp activateIgnoringOtherApps:YES];
     [self.window makeKeyAndOrderFront:nil];
@@ -100,6 +102,9 @@ void windowRun(const char *html) {
         NSMenu *menu=[NSMenu new];app.mainMenu=menu;
         NSMenu *main=[[NSMenu alloc] initWithTitle:@"RouteVPN"];
         [menu addItemWithTitle:@"RouteVPN" action:nil keyEquivalent:@""].submenu=main;
+        [main addItemWithTitle:@"Настроить сетевой модуль…" action:@selector(installService:) keyEquivalent:@""].target=delegate;
+        [main addItemWithTitle:@"Удалить сетевой модуль…" action:@selector(uninstallService:) keyEquivalent:@""].target=delegate;
+        [main addItem:[NSMenuItem separatorItem]];
         [main addItemWithTitle:@"Скрыть RouteVPN" action:@selector(hide:) keyEquivalent:@"h"];
         [main addItemWithTitle:@"Завершить RouteVPN" action:@selector(terminate:) keyEquivalent:@"q"];
         NSMenu *edit=[[NSMenu alloc] initWithTitle:@"Правка"];

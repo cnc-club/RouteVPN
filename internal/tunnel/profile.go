@@ -22,7 +22,7 @@ type object = map[string]any
 type Profile struct {
 	Kind, Name, Server string
 	vpn                object
-	dns                string
+	dns, dns4          string
 	v4only             bool
 }
 
@@ -287,9 +287,14 @@ func wireguard(s string) (Profile, error) {
 	}
 	p := Profile{Kind: "WireGuard", Name: host, Server: host, vpn: vpn, v4only: !ipv6 || !all6}
 	for _, val := range strings.Split(fields["dns"], ",") {
-		if ip, err := netip.ParseAddr(strings.TrimSpace(val)); err == nil && (ip.Is4() || !p.v4only) {
-			p.dns = ip.String()
-			break
+		if ip, err := netip.ParseAddr(strings.TrimSpace(val)); err == nil {
+			if p.dns == "" {
+				p.dns = ip.String()
+			}
+			if ip.Is4() {
+				p.dns4 = ip.String()
+				break
+			}
 		}
 	}
 	return p, nil

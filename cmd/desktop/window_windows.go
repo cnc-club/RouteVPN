@@ -10,6 +10,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+func serviceCommand(action string) bool { return false }
+
 func openAccount() {
 	windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr("https://my.redshieldvpn.com/"), nil, nil, windows.SW_SHOW)
 }

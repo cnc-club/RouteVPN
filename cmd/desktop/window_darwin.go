@@ -14,6 +14,7 @@ int secretRemove(const char *identifier);
 import "C"
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -21,7 +22,40 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/unix"
+	"routevpn/internal/control"
 )
+
+func serviceCommand(action string) bool {
+	switch action {
+	case "--install-service", "--remove-service", "--check-service":
+		if err := control.ManageService(context.Background(), action); err != nil {
+			println(err.Error())
+			os.Exit(1)
+		}
+		println("OK")
+		return true
+	}
+	return false
+}
+
+//export manageService
+func manageService(remove C.int) {
+	app.Lock()
+	active := app.session != nil
+	app.Unlock()
+	if active {
+		alert("Сначала отключите RouteVPN.")
+		return
+	}
+	action, message := "--install-service", "Модуль готов. Повторное подключение не требует пароля администратора."
+	if remove != 0 {
+		action, message = "--remove-service", "Модуль удалён. При следующем подключении macOS запросит установку."
+	}
+	if err := control.ManageService(context.Background(), action); err != nil {
+		message = err.Error()
+	}
+	alert(message)
+}
 
 //export routeDispatch
 func routeDispatch(input *C.char) *C.char { return C.CString(dispatch(C.GoString(input))) }

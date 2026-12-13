@@ -55,11 +55,11 @@ rsrc -arch amd64 -ico .build/icon.ico -o cmd/desktop/icon_windows_amd64.syso
 cp "$RES/NOTICES.txt" "$WIN/"
 cp LICENSE "$RES/LICENSE"
 cp LICENSE "$WIN/LICENSE"
-CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$BIN/route-agent" ./cmd/agent
-codesign --force --sign - --identifier local.routevpn.worker "$BIN/route-agent"
+go build -trimpath -ldflags='-s -w' -o "$BIN/route-agent" ./cmd/agent
+codesign --force --sign - --options runtime --identifier local.routevpn.worker "$BIN/route-agent"
 digest(){ shasum -a 256 "$1" | cut -d' ' -f1; }
 go build -trimpath -ldflags="-s -w -X routevpn/internal/control.AgentSHA=$(digest "$BIN/route-agent")" -o "$BIN/RouteVPN" ./cmd/desktop
-codesign --force --sign - --timestamp=none "$APP"
+codesign --force --sign - --options runtime --timestamp=none "$APP"
 codesign --verify --deep --strict "$APP"
 export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
 go build -trimpath -ldflags='-s -w' -o "$WIN/route-agent.exe" ./cmd/agent

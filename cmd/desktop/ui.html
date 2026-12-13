@@ -71,7 +71,10 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 @media(max-height:595px){main{gap:8px;padding-top:6px;padding-bottom:12px}.hero{padding-top:16px;padding-bottom:16px}#main{margin-top:13px}#rules{padding-top:12px;min-height:160px}#provider,#profiles{padding-top:10px;padding-bottom:10px}#empty{min-height:40px}#notice{padding:5px 8px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #loginRow{font-size:13px;color:#506179;min-height:23px;padding:0 4px}
-#loginRow label{display:inline-flex;align-items:center;gap:9px}
+#loginRow label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#loginRow input{flex:none}
+@media(max-width:505px){#loginRow{padding:0;gap:6px}#loginRow .full{display:none}#loginRow .short{display:inline}}
+@media(min-width:506px){#loginRow .short{display:none}}
 #report{white-space:pre-line;overflow-wrap:anywhere;color:#224377;background:#eff4fd;padding:11px;border-radius:10px;line-height:1.55}
 #inspectForm{margin-top:16px}
 #inspectForm input{flex:1}
@@ -126,12 +129,14 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 <div id="list"></div>
 <div class="row" id="changes" hidden><span>Изменения после переподключения</span><button class="link" id="apply">Применить</button></div>
 </section>
-<div class="row" id="loginRow"><label title="Открывать RouteVPN при входе в систему"><input type="checkbox" id="login" role="switch">Запускать при входе</label><button id="inspect" class="link"><svg><use href="#branch"/></svg>Проверить маршрут</button></div>
+<div class="row" id="loginRow"><label title="Открывать RouteVPN при входе в систему"><input type="checkbox" id="login" role="switch">Автозапуск</label>
+<label title="Использовать только IPv4. Запросы к IPv6 не отправляются напрямую."><input type="checkbox" id="ipv4" role="switch" checked>Только IPv4</label>
+<button id="inspect" class="link"><svg><use href="#branch"/></svg><span class="full">Проверить маршрут</span><span class="short">Маршрут</span></button></div>
 </main>
 <dialog id="diagnosis"><h2>Проверка маршрута</h2>
 <p>Проверка правил и системных маршрутов для нового соединения. Ранее открытые вкладки и собственные DNS браузера могут использовать другие адреса.</p>
 <form class="row" id="inspectForm"><input id="target" type="text" placeholder="Домен или IP" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="submit" class="primary" id="runTest">Проверить</button></form>
-<p id="report" hidden></p><p id="pendingHint" hidden>Используется действующий список до применения изменений.</p><div class="row end"><button class="quiet cancel">Закрыть</button></div></dialog>
+<p id="report" hidden></p><p id="pendingHint" hidden>Пока действуют предыдущие настройки.</p><div class="row end"><button class="quiet cancel">Закрыть</button></div></dialog>
 <dialog id="add">
 <h2>Добавить профиль</h2>
 <p>В <button class="link account">личном кабинете Red Shield</button> выберите «Настройка вручную» → VLESS (XTLS). Скопируйте ссылку для нужной страны.</p>
@@ -154,8 +159,8 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 const $=id=>document.getElementById(id);
 const token='__TOKEN__';
 let state,prevProfiles='',prevRules='',pending=[],fileValue='',hideTimer,inFlight=false;
-const statuses={off:'VPN выключен',authorizing:'Нужен доступ',starting:'Подключение…',online:'VPN подключён',conflict:'Проверьте VPN',offline:'Нет ответа',retrying:'Повторный запуск',stopping:'Отключение…'};
-const details={authorizing:'Подтвердите запрос системы',starting:'Проверяем связь через VPN',conflict:'Обнаружен конфликт маршрутов',offline:'Проверяем соединение повторно',retrying:'Перезапускаем туннель',stopping:'Завершаем сеанс'};
+const statuses={off:'VPN выключен',authorizing:'Подготовка…',starting:'Подключение…',online:'VPN подключён',conflict:'Проверьте VPN',offline:'Нет ответа',retrying:'Повторный запуск',stopping:'Отключение…'};
+const details={authorizing:'Проверяем доступ к VPN',starting:'Проверяем связь через VPN',conflict:'Обнаружен конфликт маршрутов',offline:'Проверяем соединение повторно',retrying:'Перезапускаем туннель',stopping:'Завершаем сеанс'};
 async function send(Action,args={}){
  const payload=JSON.stringify({Token:token,Action,...args});
  const raw=window.webkit?.messageHandlers?.app ? await window.webkit.messageHandlers.app.postMessage(payload) : await window.routeRequest(payload);
@@ -182,6 +187,7 @@ function render(){
  $('main').querySelector('span').textContent=off?(p?'Подключить':'Добавить профиль'):state.Status==='authorizing'?'Отменить':'Отключить';
  $('main').querySelector('use').setAttribute('href',!p?'#plus':'#power');
  $('login').checked=state.Login;
+ $('ipv4').checked=!state.AllowIPv6;
  $('auto').checked=state.Auto;$('auto').disabled=!p;
  $('provider').hidden=!!p;$('profiles').hidden=!p;
  $('notice').hidden=!state.Message&&!['offline','conflict'].includes(state.Status);
@@ -220,12 +226,13 @@ $('addProfile').onclick=showAdd;
 $('removeProfile').onclick=()=>{$('removal').textContent='Профиль «'+current().Name+'» и его ключ будут удалены с этого компьютера. Список исключений сохранится.';$('remove').showModal()};
 $('confirm').onclick=run(async()=>{$('remove').close();await send('remove',{Value:state.Selected})});
 $('select').onchange=run(()=>send('select',{Value:$('select').value}));
+$('ipv4').onchange=run(()=>send('ipv4',{Value:$('ipv4').checked?'yes':'no'}));
 $('login').onchange=run(()=>send('login',{Value:$('login').checked?'yes':'no'}));
 $('inspect').onclick=()=>{delete $('report').dataset.asked;$('report').hidden=true;$('diagnosis').showModal();$('target').focus()};
 $('inspectForm').onsubmit=run(async()=>{$('report').dataset.asked='1';await send('inspect',{Value:$('target').value.trim()})});
 $('auto').onchange=run(()=>send('auto',{Value:$('auto').checked?'yes':'no'}));
 $('apply').onclick=run(()=>send('apply'));
-$('apply').title='VPN ненадолго отключится для применения списка';
+$('apply').title='VPN ненадолго отключится для применения настроек';
 for(const b of document.querySelectorAll('.cancel'))b.onclick=()=>b.closest('dialog').close();
 for(const b of document.querySelectorAll('.account'))b.onclick=run(()=>send('account'));
 $('pick').onclick=()=>{$('file').value='';$('file').click()};

@@ -38,3 +38,27 @@ func TestNoCommandsWithoutToken(t *testing.T) {
 		t.Fatal("unguarded action")
 	}
 }
+
+func TestIPv4Settings(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(file, []byte(`{"Auto":true,"Rules":["example.net"]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var a App
+	a.load(file)
+	if a.AllowIPv6 || !a.Auto || a.blocked {
+		t.Fatal("wrong migration")
+	}
+	a.session = &session{rules: a.Rules}
+	if err := a.action(request{Action: "ipv4", Value: "no"}, &reply{}); err != nil {
+		t.Fatal(err)
+	}
+	var after App
+	after.load(file)
+	if !a.Pending || !after.AllowIPv6 || !after.Auto || after.Rules[0] != "example.net" {
+		t.Fatal("dual stack not saved")
+	}
+	if err := a.action(request{Action: "ipv4", Value: "yes"}, &reply{}); err != nil || a.Pending || a.AllowIPv6 {
+		t.Fatal("IPv4 setting not restored")
+	}
+}

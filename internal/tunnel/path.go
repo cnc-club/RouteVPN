@@ -70,20 +70,22 @@ func matchingIP(ip netip.Addr, rules []string) string {
 
 // Inspect the OS decision for a new connection. Don't send HTTP probes to
 // user-supplied destinations or reveal any addresses in the report.
-func Inspect(input string, rules []string, live bool) string {
+func Inspect(input string, rules []string, live, allowIPv6 bool) string {
 	host := rule(input)
 	if host == "" || strings.ContainsAny(host, "*/") {
 		return "Введите один домен, ссылку на сайт или IP."
 	}
-	if m := matchingDomain(host, rules); m != "" {
-		return fmt.Sprintf("%s → напрямую по правилу «%s».", host, m)
-	}
 	ips := []netip.Addr{}
 	if ip, e := netip.ParseAddr(host); e == nil {
+		if ip.Is6() && !allowIPv6 {
+			return "IPv6 → отключён в RouteVPN. Включён режим «Только IPv4»."
+		}
 		if m := matchingIP(ip, rules); m != "" {
 			return fmt.Sprintf("%s → напрямую по правилу «%s».", host, m)
 		}
 		ips = append(ips, ip)
+	} else if m := matchingDomain(host, rules); m != "" {
+		return fmt.Sprintf("%s → напрямую по правилу «%s».", host, m)
 	}
 	if !live {
 		return host + " → совпадения с правилом по имени нет. Включите RouteVPN, чтобы проверить маршруты для IP."
@@ -109,7 +111,9 @@ func Inspect(input string, rules []string, live bool) string {
 			family = "IPv6"
 		}
 		result := ""
-		if m := matchingIP(ip, rules); m != "" {
+		if ip.Is6() && !allowIPv6 {
+			result = "отключён в RouteVPN"
+		} else if m := matchingIP(ip, rules); m != "" {
 			result = "напрямую по правилу «" + m + "»"
 		} else if matchingIP(ip, privateRanges) != "" || ip.IsLoopback() {
 			result = "локальная сеть"

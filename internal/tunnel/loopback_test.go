@@ -70,7 +70,7 @@ func TestLoopback(t *testing.T) {
 		"outbounds": []object{{"type": "direct", "tag": "local"}},
 	}, &log1)
 	link := fmt.Sprintf("vless://%s@127.0.0.1:%d?security=tls&sni=example.com", uid, service)
-	cfg, e := Build(Request{link, []string{"bypass.test", "*.direct.test", "203.0.113.0/24"}}, Probe{health, "localtest"})
+	cfg, e := Build(Request{Profile: link, Rules: []string{"bypass.test", "*.direct.test", "203.0.113.0/24"}}, Probe{health, "localtest"})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -80,6 +80,7 @@ func TestLoopback(t *testing.T) {
 	c["route"].(object)["auto_detect_interface"] = false
 	c["outbounds"].([]any)[0].(object)["tls"].(object)["certificate"] = cert
 	c["dns"].(object)["servers"].([]any)[0] = object{"type": "hosts", "tag": "outside", "predefined": object{"bypass.test": "127.0.0.1", "a.bypass.test": "127.0.0.1", "a.direct.test": "127.0.0.1"}}
+	c["dns"].(object)["servers"].([]any)[1] = object{"type": "hosts", "tag": "inside", "predefined": object{"bypass.test": "192.0.2.1", "unlisted.test": []string{"192.0.2.10", "2001:db8::10"}}}
 	start(c, &log2)
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
@@ -102,6 +103,7 @@ func TestLoopback(t *testing.T) {
 	}{
 		{"bypass.test", "direct", false}, {"a.bypass.test", "direct", false}, {"a.direct.test", "direct", false},
 		{"unlisted.test", "vpn", false}, {"notbypass.test", "vpn", false}, {"bypass.test", "vpn", true},
+		{"[2001:db8::1]", "reject", false},
 	} {
 		proxy, _ := url.Parse(fmt.Sprintf("socks5://127.0.0.1:%d", device))
 		if test.check {
@@ -109,6 +111,16 @@ func TestLoopback(t *testing.T) {
 		}
 		client := http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}, Timeout: 3 * time.Second}
 		res, e := client.Get(strings.Replace(target.URL, "127.0.0.1", test.domain, 1))
+		if test.want == "reject" {
+			if e == nil {
+				res.Body.Close()
+				t.Fatal("cached IPv6 destination reached a server")
+			}
+			if strings.Contains(e.Error(), "timeout") {
+				t.Fatal("IPv6 connection hung instead of failing promptly")
+			}
+			continue
+		}
 		if e != nil {
 			t.Fatalf("%s: %v", test.domain, e)
 		}

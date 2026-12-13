@@ -1,4 +1,4 @@
-// The worker is launched once per session by the system privilege prompt.
+// On macOS launchd starts a worker on demand. Windows starts it via UAC.
 // It runs only the bundled, hash-pinned core and exits when the GUI disconnects.
 package main
 
@@ -37,26 +37,38 @@ func main() {
 	serve(conn, core)
 }
 
+// The first message establishes one profile. Subsequent messages can only
+// change its routing rules and address family. An empty object disconnects.
+func readRequests(c io.Reader, requests chan<- tunnel.Request, done <-chan struct{}) {
+	defer close(requests)
+	var profile string
+	s := bufio.NewScanner(c)
+	s.Buffer(make([]byte, 4096), 1024*1024)
+	for s.Scan() {
+		var r tunnel.Request
+		if json.Unmarshal(s.Bytes(), &r) != nil {
+			return
+		}
+		if r.Update && r.Profile == "" && profile != "" {
+			r.Profile = profile
+		} else if !r.Update && r.Profile != "" && profile == "" {
+			profile = r.Profile
+		} else {
+			return
+		}
+		select {
+		case requests <- r:
+		case <-done:
+			return
+		}
+	}
+}
+
 func serve(c net.Conn, core string) {
 	requests := make(chan tunnel.Request, 1)
 	done := make(chan struct{})
 	defer close(done)
-	go func() {
-		defer close(requests)
-		s := bufio.NewScanner(c)
-		s.Buffer(make([]byte, 4096), 1024*1024)
-		for s.Scan() {
-			var r tunnel.Request
-			if json.Unmarshal(s.Bytes(), &r) != nil || r.Profile == "" {
-				return
-			}
-			select {
-			case requests <- r:
-			case <-done:
-				return
-			}
-		}
-	}()
+	go readRequests(c, requests, done)
 	status := func(code string) bool {
 		c.SetWriteDeadline(time.Now().Add(3 * time.Second))
 		_, e := fmt.Fprintln(c, code)

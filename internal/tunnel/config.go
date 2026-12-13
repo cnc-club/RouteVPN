@@ -2,6 +2,7 @@ package tunnel
 
 import (
 	"encoding/json"
+	"errors"
 	"net/netip"
 	"strings"
 )
@@ -9,18 +10,36 @@ import (
 // Request is the whole privilege boundary. A profile cannot provide executable
 // names, raw JSON, arbitrary listeners, log paths or shell commands.
 type Request struct {
-	Profile string
-	Rules   []string
+	Profile   string
+	Update    bool
+	Rules     []string
+	AllowIPv6 bool
 }
 type Probe struct {
 	Port     int
 	Password string
 }
 
+// Keep old settings IPv4-only unless the user explicitly opts into dual stack.
+func (p Profile) ValidateMode(allowIPv6 bool) error {
+	if server, err := netip.ParseAddr(p.Server); err == nil && server.Is6() && !allowIPv6 {
+		return errors.New("Сервер профиля указан адресом IPv6. Выберите сервер с IPv4 или выключите «Только IPv4».")
+	}
+	return nil
+}
+
 func Build(req Request, probe Probe) ([]byte, error) {
 	p, e := Parse(req.Profile)
 	if e != nil {
 		return nil, e
+	}
+	if err := p.ValidateMode(req.AllowIPv6); err != nil {
+		return nil, err
+	}
+	v4only := !req.AllowIPv6 || p.v4only
+	strategy := "prefer_ipv4"
+	if v4only {
+		strategy = "ipv4_only"
 	}
 	rules, e := Rules(req.Rules)
 	if e != nil {
@@ -39,29 +58,44 @@ func Build(req Request, probe Probe) ([]byte, error) {
 	// Bootstrap and direct-domain lookups must not depend on the VPN.
 	bootstrap := object{"tag": "outside", "type": "https", "server": "1.1.1.1"}
 	protected := object{"tag": "inside", "type": "https", "server": "1.1.1.1", "detour": "vpn"}
+	if v4only {
+		p.dns = p.dns4
+	}
 	if p.dns != "" {
 		protected["type"] = "udp"
 		protected["server"] = p.dns
 	}
-	dns := object{"servers": []object{bootstrap, protected}, "final": "inside", "strategy": "prefer_ipv4"}
+	dns := object{"servers": []object{bootstrap, protected}, "final": "inside", "strategy": strategy}
 	direct := object{"type": "direct", "tag": "direct", "domain_resolver": "outside"}
 	tun := object{"type": "tun", "tag": "device", "address": []string{tun4 + "/30", tun6 + "/126"}, "auto_route": true, "strict_route": true, "dns_mode": "hijack", "mtu": 1400, "stack": "mixed"}
 	check := object{"type": "socks", "tag": "health", "listen": "127.0.0.1", "listen_port": probe.Port, "users": []object{{"username": "probe", "password": probe.Password}}}
 	routes := []object{}
-	if p.Kind == "WireGuard" {
-		// A WireGuard endpoint needs IP destinations, including for the health check.
-		routes = append(routes, object{"inbound": "health", "action": "resolve", "server": "inside", "strategy": "prefer_ipv4"})
+	if p.Kind == "WireGuard" || v4only {
+		// Resolve the health check inside the tunnel, using the same family as clients.
+		routes = append(routes, object{"inbound": "health", "action": "resolve", "server": "inside", "strategy": strategy})
 	}
-	routes = append(routes, object{"inbound": "health", "action": "route", "outbound": "vpn"}, object{"port": 53, "action": "hijack-dns"})
+	routes = append(routes, object{"port": 53, "inbound": "device", "action": "hijack-dns"})
+	// Keep both addresses on TUN. Without its IPv6 route the OS can fall back
+	// to the physical interface. Reject cached or independently resolved IPv6
+	// before sniffing, so TCP clients can immediately retry the IPv4 address.
+	if !req.AllowIPv6 {
+		routes = append(routes, object{"ip_version": 6, "action": "reject", "no_drop": true})
+	}
+	routes = append(routes, object{"inbound": "health", "action": "route", "outbound": "vpn"})
+	var dnsRules []object
+	if v4only {
+		// NOERROR with an empty answer leaves the A result intact, unlike NXDOMAIN.
+		dnsRules = append(dnsRules, object{"query_type": "AAAA", "action": "predefined", "rcode": "NOERROR"})
+	}
 	if len(domains) > 0 {
 		// Only exception names get synthetic addresses. This keeps other names on
 		// the same CDN IP private and works for apps without a visible TLS hostname.
 		fake := object{"type": "fakeip", "tag": "names", "inet4_range": "198.18.0.0/15", "inet6_range": "2001:2::/48"}
 		dns["servers"] = []object{bootstrap, protected, fake}
-		dns["rules"] = []object{
-			{"inbound": "device", "domain_suffix": domains, "query_type": []string{"A", "AAAA"}, "action": "route", "server": "names", "rewrite_ttl": 1},
-			{"domain_suffix": domains, "action": "route", "server": "outside"},
-		}
+		dnsRules = append(dnsRules,
+			object{"inbound": "device", "domain_suffix": domains, "query_type": []string{"A", "AAAA"}, "action": "route", "server": "names", "rewrite_ttl": 1},
+			object{"domain_suffix": domains, "action": "route", "server": "outside"},
+		)
 		routes = append(routes, object{"domain_suffix": domains, "action": "route", "outbound": "direct"})
 	}
 	if len(cidrs) > 0 {
@@ -71,9 +105,11 @@ func Build(req Request, probe Probe) ([]byte, error) {
 	if len(domains) > 0 {
 		routes = append(routes, object{"action": "sniff", "sniffer": []string{"tls", "http", "quic"}, "timeout": "300ms"}, object{"domain_suffix": domains, "action": "route", "outbound": "direct"})
 	}
-	if p.v4only {
-		dns["strategy"] = "ipv4_only"
-		routes = append(routes, object{"ip_version": 6, "action": "reject"})
+	if p.v4only && req.AllowIPv6 {
+		routes = append(routes, object{"ip_version": 6, "action": "reject", "no_drop": true})
+	}
+	if len(dnsRules) > 0 {
+		dns["rules"] = dnsRules
 	}
 	out := object{
 		"log": object{"level": "warn", "timestamp": false},
