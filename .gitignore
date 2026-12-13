@@ -1,0 +1,10 @@
+.build/
+*.app/
+*.zip
+*.syso
+.DS_Store
+*.conf
+*.ovpn
+*.key
+settings.json
+dist/
