@@ -4,7 +4,20 @@
 
 В одном окне можно выбрать профиль, включить VPN, добавить исключения и проверить маршрут сайта. Для работы нужен собственный сервер или профиль провайдера. RouteVPN не связан с Red Shield VPN.
 
-## Скачать RouteVPN 1.3
+## macOS 12.5 и новее · предварительная версия 1.3.1
+
+Один пакет для **Intel и Apple Silicon**. Выберите один из двух способов установки.
+
+- [Скачать PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.3.1-monterey.1/RouteVPN-1.3.1-macOS-12.5-universal.pkg) и открыть установщик. Он помещает RouteVPN в `/Applications`.
+- [Скачать DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.3.1-monterey.1/RouteVPN-1.3.1-macOS-12.5-universal.dmg) и перетащить RouteVPN в «Программы». При обновлении замените копию в прежней папке.
+
+[Предварительный выпуск](https://github.com/cnc-club/RouteVPN/releases/tag/v1.3.1-monterey.1) · [Контрольные суммы SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.3.1-monterey.1/SHA256SUMS.txt)
+
+Перед заменой завершите RouteVPN через **⌘Q**. Приложение подписано локально, пакет PKG без подписи издателя. Нотариальной проверки Apple нет. [Рекомендации Apple при предупреждении системы](https://support.apple.com/ru-ru/102445). При первом подключении macOS может попросить подтвердить установку сетевого модуля.
+
+Приложение, сетевой модуль и sing-box собраны для macOS 12.5. Тесты прошли на macOS 26.2 на Apple Silicon и через Rosetta. На самой Monterey запуск пока не проверен.
+
+## Скачать стабильную версию 1.3
 
 | Система | Установка | Архив |
 | --- | --- | --- |
@@ -40,7 +53,7 @@
 
 ## Автозапуск и подключение
 
-**Автозапуск** открывает RouteVPN при входе в учётную запись. macOS использует «Объекты входа», Windows — запись `RouteVPN` в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+**Автозапуск** открывает RouteVPN при входе в учётную запись. На macOS 12.5–12.x переключатель создаёт или удаляет файл `~/Library/LaunchAgents/local.routevpn.login.plist`. На macOS 13 и новее используются [«Объекты входа»](https://developer.apple.com/documentation/servicemanagement/smappservice). В Windows используется запись `RouteVPN` в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
 **Автоподключение** подключает выбранный профиль при открытии приложения. Включите оба переключателя для старта вместе с системой. Параметр запуска `--no-connect` позволяет разово открыть настройки без подключения. В Windows для создания интерфейса TUN может потребоваться подтверждение UAC при каждом новом сеансе.
 
@@ -113,26 +126,25 @@
 
 ## Сборка
 
-Обе версии собираются на Mac с Apple Silicon под macOS 26. Нужны Command Line Tools, Go 1.26.12 или совместимая более новая версия, `librsvg`, ImageMagick, `curl`, `unzip` и `zip`. Сборка загружает модули Go, утилиту `rsrc` и два официальных архива sing-box. Версии и SHA-256 закреплены в [скрипте сборки](scripts/build.sh).
+Для сборки на Mac нужны Command Line Tools с SDK macOS 13 или новее, `librsvg` и Go 1.26.12. Ветка [Go 1.26 последней поддерживает Monterey](https://go.dev/doc/go1.26). Скрипт собирает универсальное приложение, сетевой модуль и [sing-box 1.14.9](https://github.com/SagerNet/sing-box/tree/v1.14.9) из исходников с целевой версией 12.5. Версия и контрольная сумма модуля sing-box закреплены в [скрипте](scripts/build.sh).
 
 ```sh
-bash scripts/build.sh
+bash scripts/build.sh --mac-only
 ```
 
-Результат — `dist/RouteVPN.app`, `RouteVPN-macOS-arm64.zip` и `RouteVPN-Windows-x64.zip`. В сборки включены лицензии и сведения о компонентах.
+Результат — `dist/RouteVPN.app` и `RouteVPN-macOS-universal.zip`. Для дополнительной сборки `RouteVPN-Windows-x64.zip` уберите флаг `--mac-only`. Потребуются ImageMagick, `curl`, `unzip` и `zip`. Скрипт загрузит утилиту `rsrc` и архив sing-box для Windows.
 
 ### Сборка дистрибутивов
 
-Для создания DMG, установщика Windows, обоих ZIP и `SHA256SUMS.txt` дополнительно нужны Python 3.11+, NSIS и 7-Zip. На Mac с Homebrew выполните из корня проекта
+Для создания PKG, DMG и `SHA256SUMS.txt` дополнительно нужен Python 3.11 или новее. Из корня проекта выполните
 
 ```sh
-brew install makensis sevenzip
 python3 -m venv .build/packages-env
 .build/packages-env/bin/python -m pip install dmgbuild==2.0.0
-.build/packages-env/bin/python scripts/package.py
+.build/packages-env/bin/python scripts/package.py --mac-only
 ```
 
-Скрипт соберёт приложения во временной папке, проверит подпись приложения для Mac и образ DMG, сравнит содержимое установщика Windows с ZIP и запишет результат в `dist/RouteVPN-1.3/`.
+Скрипт проверяет подписи обеих архитектур в распакованном PKG и на подключённом DMG. Результат записывается в `dist/RouteVPN-1.3.1/`. Для полного комплекта с установщиком Windows и двумя ZIP дополнительно установите NSIS и 7-Zip (`brew install makensis sevenzip`) и запустите `scripts/package.py` без `--mac-only`.
 
 ## Обновление
 
@@ -162,7 +174,9 @@ ROUTEVPN_CORE="$PWD/dist/RouteVPN.app/Contents/MacOS/sing-box" go test -count=1 
 Проверка на выбранном VLESS-профиле отдельно требует явного согласия. Команда ниже читает секрет профиля из системного хранилища и обращается к публичным страницам ChatGPT, OpenAI и Cloudflare по IPv4 через локальный тестовый вход в VPN. Она не открывает браузер и не меняет системные маршруты.
 
 ```sh
-ROUTEVPN_CORE="$PWD/dist/RouteVPN.app/Contents/MacOS/sing-box" ROUTEVPN_TEST_PROFILE=yes go test -count=1 -v -run TestSelectedProfile ./cmd/desktop
+export ROUTEVPN_CORE="$PWD/dist/RouteVPN.app/Contents/MacOS/sing-box"
+codesign --verify --deep --strict dist/RouteVPN.app &&
+ROUTEVPN_TEST_PROFILE=yes go test -ldflags="-X routevpn/internal/control.CoreSHA=$(shasum -a 256 "$ROUTEVPN_CORE" | cut -d' ' -f1)" -count=1 -v -run TestSelectedProfile ./cmd/desktop
 ```
 
 Для проверки на реальной машине подключитесь со своим профилем, проверьте сайт вне списка и затем повторите проверку с доменным исключением. Сравните результат после отключения, повторного подключения и входа в систему. Не прикладывайте адреса, идентификаторы и ключи профилей к публичным отчётам.

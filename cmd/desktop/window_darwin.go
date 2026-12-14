@@ -1,8 +1,8 @@
 package main
 
 /*
-#cgo CFLAGS: -mmacosx-version-min=26.0
-#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework Security -framework ServiceManagement -mmacosx-version-min=26.0
+#cgo CFLAGS: -mmacosx-version-min=12.5 -Werror=unguarded-availability
+#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework Security -framework ServiceManagement -mmacosx-version-min=12.5
 #include <stdlib.h>
 void windowRun(const char *html);
 int loginService(int action);
@@ -101,13 +101,38 @@ func lockInstance() (func(), error) {
 	}
 	return func() { f.Close() }, nil
 }
-func getLogin() bool { return C.loginService(-1) == 1 }
+func loginState(action int) int {
+	state := int(C.loginService(C.int(action)))
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return -1
+	}
+	path := filepath.Join(home, "Library", "LaunchAgents", loginLabel+".plist")
+	if state != -2 {
+		// Keep a Monterey login item visible after an OS upgrade. Retire it
+		// only after the user changes the setting and the native API succeeds.
+		if action < 0 && state == 0 && agentLogin(path, "", -1) == 1 {
+			return 1
+		}
+		if action >= 0 && state == action && agentLogin(path, "", 0) != 0 {
+			return -1
+		}
+		return state
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return -1
+	}
+	return agentLogin(path, filepath.Dir(filepath.Dir(filepath.Dir(exe))), action)
+}
+
+func getLogin() bool { return loginState(-1) == 1 }
 func setLogin(on bool) error {
-	var action C.int
+	var action int
 	if on {
 		action = 1
 	}
-	state := C.loginService(action)
+	state := loginState(action)
 	if state == 2 {
 		return errors.New("Разрешите RouteVPN в системных настройках macOS → Основные → Объекты входа и расширения.")
 	}

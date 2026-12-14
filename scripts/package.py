@@ -1,5 +1,6 @@
 """Build release files from a fresh staging directory on macOS."""
 
+import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import plistlib
 import shutil
 import subprocess
 import tempfile
+from xml.etree import ElementTree
 
 import dmgbuild
 
@@ -16,17 +18,37 @@ ROOT = SCRIPTS.parent
 INFO = plistlib.loads((SCRIPTS / "Info.plist").read_bytes())
 VERSION = INFO["CFBundleShortVersionString"]
 PREFIX = f"RouteVPN-{VERSION}"
+MIN_OS = INFO["LSMinimumSystemVersion"]
+MAC_PREFIX = f"{PREFIX}-macOS-{MIN_OS}-universal"
 
 
 def run(*args, **kwargs):
     subprocess.run(args, check=True, cwd=ROOT, **kwargs)
 
 
-def mac_disk(stage, output):
-    # Use the ZIP payload so that both distribution formats contain the same app.
-    run("ditto", "-x", "-k", stage / "RouteVPN-macOS-arm64.zip", stage / "mac")
-    app = stage / "mac" / "RouteVPN.app"
-    run("codesign", "--verify", "--deep", "--strict", app)
+def check_mac(app):
+    run("codesign", "--verify", "--all-architectures", "--deep", "--strict", app)
+    for name in ("RouteVPN", "route-agent", "sing-box"):
+        binary = app / "Contents/MacOS" / name
+        run("lipo", binary, "-verify_arch", "arm64", "x86_64")
+
+
+def mac_installer(stage, app, output):
+    requirements = stage / "requirements.plist"
+    requirements.write_bytes(plistlib.dumps({"os": [MIN_OS], "arch": ["arm64", "x86_64"]}))
+    run("productbuild", "--product", requirements, "--component", app, "/Applications",
+        "--identifier", "local.routevpn.installer", "--version", VERSION, output)
+    expanded = stage / "expanded"
+    run("pkgutil", "--expand-full", output, expanded)
+    distribution = ElementTree.parse(expanded / "Distribution")
+    if distribution.find(".//os-version").get("min") != MIN_OS:
+        raise ValueError("Unexpected minimum version in installer")
+    component = expanded / (INFO["CFBundleIdentifier"] + ".pkg")
+    check_mac(component / "Payload/RouteVPN.app")
+    run("diff", "-qr", app, component / "Payload/RouteVPN.app")
+
+
+def mac_disk(stage, app, output):
     for scale, suffix in ((1, ""), (2, "@2x")):
         run("rsvg-convert", "-w", str(640 * scale), "-o", stage / f"background{suffix}.png",
             SCRIPTS / "dmg-background.svg")
@@ -47,7 +69,8 @@ def mac_disk(stage, output):
     mount.mkdir()
     run("hdiutil", "attach", "-readonly", "-quiet", "-nobrowse", "-mountpoint", mount, output)
     try:
-        run("codesign", "--verify", "--deep", "--strict", mount / "RouteVPN.app")
+        check_mac(mount / "RouteVPN.app")
+        run("diff", "-qr", app, mount / "RouteVPN.app")
         if os.readlink(mount / "Applications") != "/Applications":
             raise ValueError("Incorrect Applications link on the disk image")
     finally:
@@ -75,7 +98,10 @@ def windows_setup(stage, output):
 
 
 def main():
-    for tool in ("makensis", "7zz"):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mac-only", action="store_true", help="Build only macOS PKG and DMG")
+    args = parser.parse_args()
+    for tool in (() if args.mac_only else ("makensis", "7zz")):
         if not shutil.which(tool):
             raise SystemExit(f"Missing build tool: {tool}")
     cache = ROOT / ".build"
@@ -85,13 +111,20 @@ def main():
         stage = Path(tmp)
         env = dict(os.environ, ROUTEVPN_STAGE=tmp)
         env.pop("ROUTEVPN_DIST", None)
-        run("bash", SCRIPTS / "build.sh", env=env)
+        flags = ["--mac-only"] if args.mac_only else []
+        run("bash", SCRIPTS / "build.sh", *flags, env=env)
         out = stage / "packages"
         out.mkdir()
-        windows_setup(stage, out / f"{PREFIX}-Windows-x64-Setup.exe")
-        mac_disk(stage, out / f"{PREFIX}-macOS-arm64.dmg")
-        for arch in ("macOS-arm64", "Windows-x64"):
-            (stage / f"RouteVPN-{arch}.zip").rename(out / f"{PREFIX}-{arch}.zip")
+        zip_mac = stage / "RouteVPN-macOS-universal.zip"
+        run("ditto", "-x", "-k", zip_mac, stage / "mac")
+        app = stage / "mac/RouteVPN.app"
+        check_mac(app)
+        mac_installer(stage, app, out / f"{MAC_PREFIX}.pkg")
+        mac_disk(stage, app, out / f"{MAC_PREFIX}.dmg")
+        if not args.mac_only:
+            windows_setup(stage, out / f"{PREFIX}-Windows-x64-Setup.exe")
+            (stage / "RouteVPN-Windows-x64.zip").rename(out / f"{PREFIX}-Windows-x64.zip")
+            zip_mac.rename(out / f"{MAC_PREFIX}.zip")
         with (out / "SHA256SUMS.txt").open("w", encoding="ascii") as sums:
             for artifact in sorted(out.glob(f"{PREFIX}-*")):
                 with artifact.open("rb") as handle:

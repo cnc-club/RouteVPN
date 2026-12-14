@@ -151,15 +151,18 @@ void windowRun(const char *html) {
 #import <ServiceManagement/ServiceManagement.h>
 int loginService(int action) {
     @autoreleasepool {
-        SMAppService *service=SMAppService.mainAppService;
-        NSError *error=nil;
-        if (action==1 && service.status!=SMAppServiceStatusEnabled) {
-            [service registerAndReturnError:&error];
-        } else if (action==0 && service.status!=SMAppServiceStatusNotRegistered) {
-            [service unregisterAndReturnError:&error];
+        if (@available(macOS 13.0, *)) {
+            SMAppService *service=SMAppService.mainAppService;
+            NSError *error=nil;
+            if (action==1 && service.status!=SMAppServiceStatusEnabled) {
+                [service registerAndReturnError:&error];
+            } else if (action==0 && service.status!=SMAppServiceStatusNotRegistered) {
+                [service unregisterAndReturnError:&error];
+            }
+            if (service.status==SMAppServiceStatusRequiresApproval) return 2;
+            if (error) return -1;
+            return service.status==SMAppServiceStatusEnabled ? 1 : 0;
         }
-        if (service.status==SMAppServiceStatusRequiresApproval) return 2;
-        if (error) return -1;
-        return service.status==SMAppServiceStatusEnabled ? 1 : 0;
+        return -2; // Monterey uses a per-user LaunchAgent.
     }
 }

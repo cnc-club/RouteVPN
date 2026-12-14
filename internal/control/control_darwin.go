@@ -16,7 +16,9 @@ import (
 )
 
 const CoreName = "sing-box"
-const CoreSHA = "6024a94629970495a6ccbb610b30ea5a68a0f6bf491143ae4003a2f2ab384c97"
+
+// The build embeds the SHA-256 of the signed universal core in both executables.
+var CoreSHA string
 
 const helpers = "/Library/PrivilegedHelperTools"
 const daemons = "/Library/LaunchDaemons"
