@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+const fake4 = "198.18.0.0/15"
+const fake6 = "2001:2::/48"
+
 // Request is the whole privilege boundary. A profile cannot provide executable
 // names, raw JSON, arbitrary listeners, log paths or shell commands.
 type Request struct {
@@ -66,7 +69,7 @@ func Build(req Request, probe Probe) ([]byte, error) {
 		protected["server"] = p.dns
 	}
 	dns := object{"servers": []object{bootstrap, protected}, "final": "inside", "strategy": strategy}
-	direct := object{"type": "direct", "tag": "direct", "domain_resolver": "outside"}
+	direct := object{"type": "direct", "tag": "direct", "domain_resolver": "outside", "connect_timeout": "15s"}
 	tun := object{"type": "tun", "tag": "device", "address": []string{tun4 + "/30", tun6 + "/126"}, "auto_route": true, "strict_route": true, "dns_mode": "hijack", "mtu": 1400, "stack": "mixed"}
 	check := object{"type": "socks", "tag": "health", "listen": "127.0.0.1", "listen_port": probe.Port, "users": []object{{"username": "probe", "password": probe.Password}}}
 	routes := []object{}
@@ -90,7 +93,7 @@ func Build(req Request, probe Probe) ([]byte, error) {
 	if len(domains) > 0 {
 		// Only exception names get synthetic addresses. This keeps other names on
 		// the same CDN IP private and works for apps without a visible TLS hostname.
-		fake := object{"type": "fakeip", "tag": "names", "inet4_range": "198.18.0.0/15", "inet6_range": "2001:2::/48"}
+		fake := object{"type": "fakeip", "tag": "names", "inet4_range": fake4, "inet6_range": fake6}
 		dns["servers"] = []object{bootstrap, protected, fake}
 		dnsRules = append(dnsRules,
 			object{"inbound": "device", "domain_suffix": domains, "query_type": []string{"A", "AAAA"}, "action": "route", "server": "names", "rewrite_ttl": 1},
@@ -102,8 +105,15 @@ func Build(req Request, probe Probe) ([]byte, error) {
 		routes = append(routes, object{"ip_cidr": cidrs, "action": "route", "outbound": "direct"})
 	}
 	routes = append(routes, object{"ip_cidr": privateRanges, "action": "route", "outbound": "direct"})
+	// Limit the first-payload wait for server-first SSH clients, including
+	// VLESS early data. No protocol detection may select the direct outbound.
+	sshPorts := []int{22, 2222}
+	routes = append(routes, object{"network": "tcp", "port": sshPorts, "action": "sniff", "sniffer": []string{"ssh"}, "timeout": "10ms"})
 	if len(domains) > 0 {
-		routes = append(routes, object{"action": "sniff", "sniffer": []string{"tls", "http", "quic"}, "timeout": "300ms"}, object{"domain_suffix": domains, "action": "route", "outbound": "direct"})
+		routes = append(routes,
+			object{"network": "tcp", "port": sshPorts, "invert": true, "action": "sniff", "sniffer": []string{"tls", "http", "quic"}, "timeout": "300ms"},
+			object{"domain_suffix": domains, "action": "route", "outbound": "direct"},
+		)
 	}
 	if p.v4only && req.AllowIPv6 {
 		routes = append(routes, object{"ip_version": 6, "action": "reject", "no_drop": true})
@@ -120,6 +130,7 @@ func Build(req Request, probe Probe) ([]byte, error) {
 		out["endpoints"] = []object{p.vpn}
 		out["outbounds"] = []object{direct}
 	} else {
+		p.vpn["connect_timeout"] = "15s"
 		out["outbounds"] = []object{p.vpn, direct}
 	}
 	return json.Marshal(out)

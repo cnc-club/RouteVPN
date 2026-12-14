@@ -1,8 +1,6 @@
 package tunnel
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -46,59 +44,35 @@ func rule(s string) string {
 	return d
 }
 
+// RuleError identifies the line in the original text, before blank lines
+// and duplicates are removed. Never echo a possibly sensitive pasted value.
+type RuleError struct {
+	Line    int
+	Problem string
+}
+
+func (e *RuleError) Error() string {
+	return fmt.Sprintf("Строка %d. %s", e.Line, e.Problem)
+}
+
 func Rules(lines []string) ([]string, error) {
 	out := []string{}
 	seen := map[string]bool{}
-	for _, line := range lines {
+	for i, line := range lines {
+		line = strings.TrimPrefix(line, "\ufeff")
 		for _, s := range strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ';' || unicode.IsSpace(r) }) {
 			v := rule(s)
 			if v == "" {
-				return nil, fmt.Errorf("Проверьте адрес № %d. Введите домен, IP или подсеть с префиксом больше нуля.", len(out)+1)
+				return nil, &RuleError{i + 1, "Укажите домен, IP или подсеть с ненулевым префиксом."}
 			}
 			if !seen[v] {
 				out = append(out, v)
 				seen[v] = true
 			}
 			if len(out) > 2000 {
-				return nil, errors.New("Допускается до 2 000 исключений.")
+				return nil, &RuleError{i + 1, "Допускается до 2 000 исключений."}
 			}
 		}
 	}
 	return out, nil
-}
-
-// Only decode the fields necessary for an explicitly requested import.
-func Bypass(data []byte) ([]string, error) {
-	var cfg struct {
-		RoutingMode string
-		Domains     []struct {
-			Enabled, IsWildcard bool
-			Domain              string
-		}
-		Services []struct {
-			Enabled           bool
-			Domains, IPRanges []string
-		}
-	}
-	if json.Unmarshal(data, &cfg) != nil || cfg.RoutingMode != "bypass" {
-		return nil, errors.New("Нужен файл настроек VPN Bypass в обычном режиме исключений.")
-	}
-	var values []string
-	for _, d := range cfg.Domains {
-		if !d.Enabled {
-			continue
-		}
-		s := d.Domain
-		if d.IsWildcard && !strings.HasPrefix(s, "*.") {
-			s = "*." + strings.TrimPrefix(s, ".")
-		}
-		values = append(values, s)
-	}
-	for _, service := range cfg.Services {
-		if service.Enabled {
-			values = append(values, service.Domains...)
-			values = append(values, service.IPRanges...)
-		}
-	}
-	return Rules(values)
 }

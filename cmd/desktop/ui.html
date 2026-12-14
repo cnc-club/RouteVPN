@@ -64,7 +64,14 @@ dialog::backdrop{background:#0b193f54;backdrop-filter:blur(2px)}
 dialog h2{font-size:20px;letter-spacing:-.5px}dialog p{margin-top:9px}dialog label{display:block;font-weight:550;font-size:13px;margin:17px 0 6px}
 dialog p .link{display:inline}
 dialog .row.end{justify-content:flex-end;margin-top:21px}dialog .quiet{height:38px;padding:0 14px;background:#eff2f7}dialog .quiet:hover{background:#e2e9f3}
-dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;padding:8px;background:#f6f8fb;border-radius:10px;line-height:1.8;margin-top:12px;overflow-wrap:anywhere}
+dialog #pick{margin:10px 0 3px}
+#editor{width:560px;padding:21px}
+#rulesText{width:100%;height:clamp(135px,44vh,400px);display:block;resize:none;user-select:text;-webkit-user-select:text;color:inherit;background:#f8fafd;border:1px solid #cfdaea;border-radius:11px;margin:14px 0 9px;padding:11px 13px;font:13px/21px ui-monospace,Menlo,Consolas,monospace}
+#rulesText:focus{outline:3px solid #5894ed33;border-color:#6e91e1}
+#rulesText[aria-invalid=true]{border-color:#bd3b46;outline-color:#bd3b461f}
+#editor .row.end{margin-top:14px}
+#copyRules{min-height:26px}
+#editStatus{font-size:12px}
 .red{color:#b52b3f}.redBtn{background:#b93744}.redBtn:hover{background:#a82433}#secret{font-size:13px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#19304d;color:white;font-size:13px;padding:12px 16px;line-height:1.4;border-radius:12px;box-shadow:0 3px 18px #0e264733;z-index:3}
 @media(max-width:467px){main{padding-left:14px;padding-right:14px}.art{right:-35px}.hero{padding-left:20px}h1{font-size:24px}#rules{padding-left:14px;padding-right:14px}#provider{padding:12px}#provider p{font-size:12px}#detail{font-size:12.5px}}
@@ -76,8 +83,11 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 @media(max-width:505px){#loginRow{padding:0;gap:6px}#loginRow .full{display:none}#loginRow .short{display:inline}}
 @media(min-width:506px){#loginRow .short{display:none}}
 #report{white-space:pre-line;overflow-wrap:anywhere;color:#224377;background:#eff4fd;padding:11px;border-radius:10px;line-height:1.55}
-#inspectForm{margin-top:16px}
-#inspectForm input{flex:1}
+#inspectForm{margin-top:14px}
+#inspectForm label{margin:0;display:flex;align-items:center;gap:6px;min-height:26px}
+#inspectForm .row+.row{margin-top:10px}
+#sshPort{width:70px;padding:5px 6px;border-radius:7px;border:1px solid var(--line)}
+#target{flex:1}
 @media(max-height:610px){#rules{min-height:142px}#loginRow{font-size:12px}}
 </style>
 </head>
@@ -91,6 +101,8 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="serverIcon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6.5" rx="2"/><rect x="3" y="14" width="18" height="6.5" rx="2"/><path d="M7 7h.1M7 17h.1"/></symbol>
 <symbol id="import" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4c0 1 .5 1.5 1.5 1.5h13c1 0 1.5-.5 1.5-1.5v-4"/></symbol>
+<symbol id="pencil" viewBox="0 0 24 24"><path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
 <symbol id="trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
 <symbol id="branch" viewBox="0 0 24 24"><path d="M4 20v-6a4 4 0 0 1 4-4h5a4 4 0 0 0 4-4V3M4 19a5 5 0 0 1 5-5h11m-4-4 4 4-4 4M13 6l4-4 4 4"/></symbol>
 </svg>
@@ -123,7 +135,7 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 <button class="soft" id="addProfile"><svg><use href="#plus"/></svg>Профиль</button><button class="icon danger" id="removeProfile" title="Удалить профиль" aria-label="Удалить профиль"><svg><use href="#trash"/></svg></button>
 </section>
 <section id="rules" class="card">
-<div class="row"><h2>Без VPN <span id="count">0</span></h2><button class="link" id="bypass"><svg><use href="#import"/></svg><span>Импорт</span></button></div>
+<div class="row"><h2>Без VPN <span id="count">0</span></h2><button class="link" id="editRules"><svg><use href="#pencil"/></svg>Редактировать как текст</button></div>
 <p>Эти сайты, их поддомены и IP открываются напрямую.</p>
 <form id="ruleForm"><input type="text" id="rule" aria-label="Адрес для прямого подключения" placeholder="Сайт, IP или подсеть" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button class="primary" type="submit">Добавить</button></form>
 <div id="list"></div>
@@ -134,8 +146,11 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 <button id="inspect" class="link"><svg><use href="#branch"/></svg><span class="full">Проверить маршрут</span><span class="short">Маршрут</span></button></div>
 </main>
 <dialog id="diagnosis"><h2>Проверка маршрута</h2>
-<p>Проверка правил и системных маршрутов для нового соединения. Ранее открытые вкладки и собственные DNS браузера могут использовать другие адреса.</p>
-<form class="row" id="inspectForm"><input id="target" type="text" placeholder="Домен или IP" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="submit" class="primary" id="runTest">Проверить</button></form>
+<p id="routeInfo">Проверка правил и системных маршрутов для нового соединения. Браузер может использовать собственный DNS.</p>
+<p id="sshInfo" hidden>При включённом VPN проверим ответ SSH на указанном порту без входа и ключей. Для исключений соединение пойдёт напрямую.</p>
+<form id="inspectForm">
+<div class="row"><label><input type="checkbox" role="switch" id="ssh">Проверить ответ SSH</label><label id="portRow" hidden>Порт<input id="sshPort" type="number" min="1" max="65535" value="22" required disabled></label></div>
+<div class="row"><input id="target" type="text" placeholder="Домен или IP" aria-label="Домен или IP" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="submit" class="primary" id="runTest">Проверить</button></div></form>
 <p id="report" hidden></p><p id="pendingHint" hidden>Пока действуют предыдущие настройки.</p><div class="row end"><button class="quiet cancel">Закрыть</button></div></dialog>
 <dialog id="add">
 <h2>Добавить профиль</h2>
@@ -150,15 +165,23 @@ dialog #pick{margin:10px 0 3px}#importList{max-height:225px;overflow:auto;paddin
 <p class="red" id="profileError" hidden></p>
 <div class="row end"><button type="button" class="quiet cancel">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
 </form></dialog>
-<dialog id="importDialog"><h2>Импорт из VPN Bypass</h2><p id="summary"></p><div id="importList"></div><div class="row end"><button class="quiet cancel">Отмена</button><button class="primary" id="accept">Добавить</button></div></dialog>
+<dialog id="editor" aria-labelledby="editorTitle">
+<form id="editorForm" autocomplete="off">
+<h2 id="editorTitle">Без VPN</h2>
+<p id="editorHint">По одному домену, IP или подсети на строку. При сохранении повторы и пустые строки удалятся.</p>
+<textarea id="rulesText" aria-label="Список исключений" aria-describedby="editorHint editError" wrap="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="example.org&#10;*.example.net&#10;192.0.2.0/24"></textarea>
+<div class="row"><button type="button" class="link" id="copyRules"><svg><use href="#copy"/></svg>Скопировать всё</button><span class="small" id="editStatus" role="status"></span></div>
+<p id="editError" class="red" role="alert" hidden></p>
+<div class="row end"><button type="button" class="quiet cancel">Отмена</button><button class="primary" id="saveRules">Сохранить</button></div>
+</form></dialog>
 <dialog id="remove"><h2>Удалить профиль?</h2><p id="removal"></p><div class="row end"><button class="quiet cancel">Отмена</button><button class="primary redBtn" id="confirm">Удалить</button></div></dialog>
-<input type="file" id="file" accept=".conf,.txt" hidden><input type="file" id="json" accept=".json" hidden>
+<input type="file" id="file" accept=".conf,.txt" hidden>
 <div id="toast" role="alert" hidden></div>
 <script nonce="__TOKEN__">
 'use strict';
 const $=id=>document.getElementById(id);
 const token='__TOKEN__';
-let state,prevProfiles='',prevRules='',pending=[],fileValue='',hideTimer,inFlight=false;
+let state,prevProfiles='',prevRules='',fileValue='',hideTimer,inFlight=false;
 const statuses={off:'VPN выключен',authorizing:'Подготовка…',starting:'Подключение…',online:'VPN подключён',conflict:'Проверьте VPN',offline:'Нет ответа',retrying:'Повторный запуск',stopping:'Отключение…'};
 const details={authorizing:'Проверяем доступ к VPN',starting:'Проверяем связь через VPN',conflict:'Обнаружен конфликт маршрутов',offline:'Проверяем соединение повторно',retrying:'Перезапускаем туннель',stopping:'Завершаем сеанс'};
 async function send(Action,args={}){
@@ -167,12 +190,23 @@ async function send(Action,args={}){
  const result=JSON.parse(raw);
  if(!result.State)throw Error('Не удалось получить состояние приложения.');
  state=result.State;render();
- if(result.Error)throw Error(result.Error);
+ if(result.Error)throw Object.assign(Error(result.Error),{line:result.ErrorLine});
  return result;
 }
 function warn(e){
  const msg=e.message||String(e);
  if($('add').open){$('profileError').textContent=msg;$('profileError').hidden=false;return}
+ if($('editor').open){
+  $('editError').textContent=msg;$('editError').hidden=false;
+  if(e.line){
+   const field=$('rulesText'),lines=field.value.split('\n'),index=e.line-1;
+   const start=lines.slice(0,index).reduce((n,line)=>n+line.length+1,0);
+   field.setAttribute('aria-invalid','true');field.focus();
+   field.setSelectionRange(start,start+lines[index].length);
+   field.scrollTop=Math.max(0,index*parseFloat(getComputedStyle(field).lineHeight)-field.clientHeight/2);
+  }
+  return;
+ }
  $('toast').textContent=msg;$('toast').hidden=false;clearTimeout(hideTimer);hideTimer=setTimeout(()=>$('toast').hidden=true,5000);
 }
 function run(handler){return async event=>{event?.preventDefault();if(inFlight)return;inFlight=true;try{await handler(event)}catch(e){warn(e)}finally{inFlight=false}}}
@@ -196,14 +230,16 @@ function render(){
  const options=JSON.stringify(state.Profiles);
  if(prevProfiles!==options){prevProfiles=options;$('select').replaceChildren(...(state.Profiles||[]).map(item=>new Option(item.Name,item.ID)))}
  if(p){$('select').value=p.ID;$('server').textContent=p.Kind+'  ·  '+p.Server}
- $('bypass').querySelector('span').textContent=state.Bypass?'Из VPN Bypass':'Импорт из файла';
  $('changes').hidden=!state.Pending||off;
  $('apply').disabled=!['online','offline','conflict'].includes(state.Status);
  $('pendingHint').hidden=!state.Pending;
+ if($('diagnosis').open){
+   for(const id of ['runTest','ssh','target'])$(id).disabled=state.Monitoring;
+   $('sshPort').disabled=state.Monitoring||!$('ssh').checked;
+ }
  if($('diagnosis').open&&$('report').dataset.asked){
-   $('runTest').disabled=state.Monitoring;
    $('report').hidden=false;
-   $('report').textContent=state.Monitoring?'Проверяем…':state.Report;
+   $('report').textContent=state.Monitoring?($('ssh').checked?'Ждём ответ SSH…':'Проверяем…'):state.Report;
  }
  const values=state.Rules||[];const key=JSON.stringify(values);
  if(key===prevRules)return;prevRules=key;
@@ -228,8 +264,21 @@ $('confirm').onclick=run(async()=>{$('remove').close();await send('remove',{Valu
 $('select').onchange=run(()=>send('select',{Value:$('select').value}));
 $('ipv4').onchange=run(()=>send('ipv4',{Value:$('ipv4').checked?'yes':'no'}));
 $('login').onchange=run(()=>send('login',{Value:$('login').checked?'yes':'no'}));
-$('inspect').onclick=()=>{delete $('report').dataset.asked;$('report').hidden=true;$('diagnosis').showModal();$('target').focus()};
-$('inspectForm').onsubmit=run(async()=>{$('report').dataset.asked='1';await send('inspect',{Value:$('target').value.trim()})});
+function resetReport(){delete $('report').dataset.asked;$('report').hidden=true}
+$('ssh').onchange=()=>{
+ const ssh=$('ssh').checked;
+ resetReport();$('portRow').hidden=!ssh;$('sshPort').disabled=!ssh;
+ $('routeInfo').hidden=ssh;$('sshInfo').hidden=!ssh;
+ $('target').placeholder=ssh?'Сервер или IP без логина':'Домен или IP';
+};
+$('target').oninput=$('sshPort').oninput=resetReport;
+$('inspect').onclick=()=>{$('ssh').checked=false;$('ssh').onchange();$('diagnosis').showModal();render();$('target').focus()};
+$('diagnosis').onclose=()=>{if(state.Monitoring)send('cancelCheck').catch(warn)};
+$('inspectForm').onsubmit=run(async()=>{
+ $('report').dataset.asked='1';
+ const ssh=$('ssh').checked;
+ await send(ssh?'ssh':'inspect',{Value:$('target').value.trim(),Port:ssh?Number($('sshPort').value):0});
+});
 $('auto').onchange=run(()=>send('auto',{Value:$('auto').checked?'yes':'no'}));
 $('apply').onclick=run(()=>send('apply'));
 $('apply').title='VPN ненадолго отключится для применения настроек';
@@ -247,15 +296,34 @@ $('add').onclose=()=>{fileValue='';$('secret').value=''};
 $('profileForm').onsubmit=run(async()=>{await send('add',{Name:$('name').value,Value:fileValue||$('secret').value.trim()});$('add').close()});
 $('ruleForm').onsubmit=run(async()=>{const value=$('rule').value.trim();if(!value)return;await send('rules',{Rules:[value,...(state.Rules||[])]});$('rule').value='';$('list').scrollTop=0;$('rule').focus()});
 $('rule').onpaste=e=>{const v=e.clipboardData.getData('text');if(v.includes('\n')){e.preventDefault();$('rule').value=v.trim().replace(/\s+/g,' ')}};
-async function preview(value){
- const result=await send('preview',{Value:value});pending=(result.Preview||[]).filter(v=>!state.Rules?.includes(v));
- if(!pending.length)throw Error('Новых включённых исключений нет.');
- $('summary').textContent='Добавится адресов — '+pending.length+'. Текущий список сохранится.';
- $('importList').replaceChildren(...pending.map(v=>{const row=document.createElement('div');row.textContent=v;return row}));$('importDialog').showModal();
+const field=$('rulesText');
+function editChanged(){
+ const n=field.value.split(/[\s,;]+/).filter(Boolean).length,clear=!n&&!!state.Rules?.length;
+ field.removeAttribute('aria-invalid');$('editError').hidden=true;
+ $('copyRules').disabled=!n;$('editStatus').textContent=clear?'Список будет очищен':n+' / 2 000';
+ $('saveRules').textContent=clear?'Очистить список':'Сохранить';$('saveRules').classList.toggle('redBtn',clear);
 }
-$('bypass').onclick=run(async()=>{if(state.Bypass)await preview('');else{$('json').value='';$('json').click()}});
-$('json').onchange=run(async()=>{const f=$('json').files[0];if(f){if(f.size>500000)throw Error('Выберите config.json из VPN Bypass.');await preview(await f.text())}});
-$('accept').onclick=run(async()=>{$('importDialog').close();await send('rules',{Rules:[...(state.Rules||[]),...pending]});pending=[]});
+$('editRules').onclick=()=>{
+ field.value=(state.Rules||[]).join('\n');editChanged();$('editor').showModal();
+ field.focus();field.setSelectionRange(0,0);field.scrollTop=0;
+};
+field.oninput=editChanged;
+field.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();$('editorForm').requestSubmit()}};
+$('copyRules').onclick=run(async()=>{
+ const start=field.selectionStart,end=field.selectionEnd,top=field.scrollTop;
+ field.focus();field.select();
+ let copied=false;
+ try{copied=document.execCommand('copy')}catch{}
+ if(!copied&&navigator.clipboard?.writeText){
+  try{await navigator.clipboard.writeText(field.value);copied=true}catch{}
+ }
+ if(!copied){$('editStatus').textContent='Нажмите ⌘C или Ctrl+C';return}
+ field.setSelectionRange(start,end);field.scrollTop=top;$('editStatus').textContent='Скопировано';
+});
+$('editorForm').onsubmit=run(async()=>{
+ await send('rules',{Rules:field.value.split('\n')});
+ $('editor').close();$('list').scrollTop=0;
+});
 for(const event of ['dragover','drop'])window.addEventListener(event,e=>e.preventDefault());
 async function refresh(){
  if(!inFlight){try{await send('state')}catch(e){warn(e)}}

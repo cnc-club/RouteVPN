@@ -32,12 +32,6 @@ func TestInvalidProfiles(t *testing.T) {
 		}
 	}
 }
-func TestBypass(t *testing.T) {
-	rules, e := Bypass([]byte("{\"routingMode\":\"bypass\",\"domains\":[{\"domain\":\"abc.org\",\"enabled\":true},{\"domain\":\"private.io\",\"enabled\":false}],\"services\":[{\"enabled\":true,\"ipRanges\":[\"10.0.0.0/16\"]}]}"))
-	if e != nil || !reflect.DeepEqual(rules, []string{"abc.org", "10.0.0.0/16"}) {
-		t.Fatal(rules, e)
-	}
-}
 func TestCore(t *testing.T) {
 	bin := os.Getenv("ROUTEVPN_CORE")
 	for _, input := range []string{Link, WG, strings.Replace(WG, "198.51.100.1", "wg.example.net", 1), strings.Replace(strings.Replace(WG, "10.24.3.1/32", "10.24.3.1/32,fd00:234::1/128", 1), "0.0.0.0/0", "0.0.0.0/0, ::/0", 1), "vless://00112233-4455-4677-8899-aabbccddeeff@example.org:443?security=tls&type=ws&path=%2Fproxy"} {
@@ -61,19 +55,4 @@ func TestCore(t *testing.T) {
 			}
 		}
 	}
-}
-func TestLocalImportCount(t *testing.T) {
-	path := os.Getenv("ROUTEVPN_TEST_BYPASS")
-	if path == "" {
-		t.Skip("local import disabled")
-	}
-	b, e := os.ReadFile(path)
-	if e != nil {
-		t.Fatal(e)
-	}
-	values, e := Bypass(b)
-	if e != nil {
-		t.Fatal(e)
-	}
-	t.Logf("active unique entries: %d", len(values))
 }

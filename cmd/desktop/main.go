@@ -37,7 +37,6 @@ type State struct {
 	Status, Message string
 	Since           int64
 	Pending         bool
-	Bypass          bool
 	Login           bool
 	Monitoring      bool
 	Report          string
@@ -45,9 +44,10 @@ type State struct {
 type App struct {
 	sync.Mutex
 	State
-	file    string
-	blocked bool
-	session *session
+	cancelCheck context.CancelFunc
+	file        string
+	blocked     bool
+	session     *session
 }
 type session struct {
 	profile   tunnel.Profile
@@ -61,18 +61,18 @@ type session struct {
 type request struct {
 	Token, Action, Value, Name string
 	Rules                      []string
+	Port                       int
 }
 type reply struct {
-	State   State
-	Error   string
-	Preview []string
+	State     State
+	Error     string
+	ErrorLine int
 }
 
 var loginErr = errors.New("Система не разрешила запуск при входе. Проверьте настройки автозапуска.")
 var busy = errors.New("Сначала отключите VPN для смены профиля.")
 var saveError = errors.New("Не удалось записать настройки RouteVPN.")
 var secretError = errors.New("Не удалось открыть хранилище ключей. Разрешите доступ к профилю или добавьте его заново.")
-var bypassPath string
 var dataDir string
 
 func main() {
@@ -110,7 +110,6 @@ func main() {
 		return
 	}
 	defer unlock()
-	bypassPath = filepath.Join(base, "VPNBypass", "config.json")
 	app.load(filepath.Join(dataDir, "settings.json"))
 	app.Login = getLogin()
 	if app.Auto && !app.blocked && !slices.Contains(os.Args[1:], "--no-connect") {
@@ -138,9 +137,6 @@ func main() {
 func (a *App) load(file string) {
 	a.file = file
 	a.Status = "off"
-	if _, e := os.Stat(bypassPath); e == nil {
-		a.Bypass = true
-	}
 	b, e := os.ReadFile(file)
 	if os.IsNotExist(e) {
 		return
@@ -191,37 +187,55 @@ func (a *App) save(next Settings) error {
 func (a *App) profile(id string) int {
 	return slices.IndexFunc(a.Profiles, func(p Profile) bool { return p.ID == id })
 }
-func (a *App) action(q request, r *reply) error {
+func (a *App) action(q request) error {
 	next := a.Settings
 	switch q.Action {
 	case "state":
 		a.Login = getLogin()
 		return nil
-	case "inspect":
+	case "inspect", "ssh":
 		if a.Monitoring {
 			return nil
 		}
-		a.Monitoring = true
-		a.Report = ""
 		running := a.session
 		rules := a.Rules
 		allowIPv6 := a.AllowIPv6
 		live := running != nil && !running.stopping && (a.Status == "online" || a.Status == "conflict" || a.Status == "offline")
+		if q.Action == "ssh" && !live {
+			a.Report = "Сначала подключите RouteVPN."
+			return nil
+		}
 		if live {
 			rules = running.rules
 			allowIPv6 = running.allowIPv6
 		}
+		ctx, cancel := context.WithCancel(context.Background())
+		a.cancelCheck = cancel
+		a.Monitoring = true
+		a.Report = ""
 		go func() {
-			result := tunnel.Inspect(q.Value, rules, live, allowIPv6)
+			defer cancel()
+			var result string
+			if q.Action == "ssh" {
+				result = tunnel.CheckSSH(ctx, q.Value, q.Port, rules, allowIPv6)
+			} else {
+				result = tunnel.Inspect(q.Value, rules, live, allowIPv6)
+			}
 			a.Lock()
 			defer a.Unlock()
+			a.cancelCheck = nil
 			a.Monitoring = false
-			if a.session != running {
+			if a.session != running || ctx.Err() != nil {
 				a.Report = "Состояние VPN изменилось. Проверьте ещё раз."
 			} else {
 				a.Report = result
 			}
 		}()
+		return nil
+	case "cancelCheck":
+		if a.cancelCheck != nil {
+			a.cancelCheck()
+		}
 		return nil
 	case "add":
 		if a.session != nil {
@@ -290,17 +304,6 @@ func (a *App) action(q request, r *reply) error {
 			return e
 		}
 		next.Rules = values
-	case "preview":
-		if q.Value == "" {
-			b, e := os.ReadFile(bypassPath)
-			if e != nil {
-				return errors.New("Файл настроек VPN Bypass недоступен.")
-			}
-			q.Value = string(b)
-		}
-		var e error
-		r.Preview, e = tunnel.Bypass([]byte(q.Value))
-		return e
 	case "connect":
 		return a.connect()
 	case "stop":
@@ -312,6 +315,9 @@ func (a *App) action(q request, r *reply) error {
 		}
 		if e := a.session.profile.ValidateMode(a.AllowIPv6); e != nil {
 			return e
+		}
+		if a.cancelCheck != nil {
+			a.cancelCheck()
 		}
 		if e := a.session.send("", a.Rules, a.AllowIPv6); e != nil {
 			a.disconnect()
@@ -338,8 +344,12 @@ func dispatch(input string) string {
 	app.Lock()
 	defer app.Unlock()
 	var r reply
-	if e := app.action(q, &r); e != nil {
+	if e := app.action(q); e != nil {
 		r.Error = e.Error()
+		var problem *tunnel.RuleError
+		if errors.As(e, &problem) {
+			r.ErrorLine = problem.Line
+		}
 	}
 	r.State = app.State
 	b, _ := json.Marshal(r)
@@ -375,6 +385,9 @@ func (a *App) disconnect() {
 		return
 	}
 	s.stopping = true
+	if a.cancelCheck != nil {
+		a.cancelCheck()
+	}
 	a.Status = "stopping"
 	s.cancel()
 	if s.conn != nil {
@@ -393,6 +406,9 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 		defer a.Unlock()
 		if s.conn != nil {
 			s.conn.Close()
+		}
+		if a.cancelCheck != nil {
+			a.cancelCheck()
 		}
 		a.session = nil
 		a.Pending = false

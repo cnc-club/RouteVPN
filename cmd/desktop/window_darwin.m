@@ -113,6 +113,7 @@ void windowRun(const char *html) {
         [edit addItemWithTitle:@"Вырезать" action:@selector(cut:) keyEquivalent:@"x"];
         [edit addItemWithTitle:@"Копировать" action:@selector(copy:) keyEquivalent:@"c"];
         [edit addItemWithTitle:@"Вставить" action:@selector(paste:) keyEquivalent:@"v"];
+        [edit addItemWithTitle:@"Выделить всё" action:@selector(selectAll:) keyEquivalent:@"a"];
         [edit addItemWithTitle:@"Выбрать всё" action:@selector(selectAll:) keyEquivalent:@"a"];
         NSMenu *wnd=[[NSMenu alloc] initWithTitle:@"Окно"];
         [menu addItemWithTitle:@"Окно" action:nil keyEquivalent:@""].submenu=wnd;

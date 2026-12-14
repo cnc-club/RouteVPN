@@ -7,7 +7,7 @@ export PATH="$DL/go/bin:$ROOT/.build/gopath/bin:$PATH"
 export GOPATH="$ROOT/.build/gopath" GOCACHE="$ROOT/.build/cache"
 export MACOSX_DEPLOYMENT_TARGET=26.0
 V=1.14.9
-APP="$ROOT/dist/RouteVPN.app"
+APP="${ROUTEVPN_DIST:-$ROOT/dist}/RouteVPN.app"
 BUNDLE="$APP/Contents"
 BIN="$BUNDLE/MacOS"
 RES="$BUNDLE/Resources"

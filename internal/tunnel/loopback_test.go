@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/x509"
@@ -17,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/proxy"
 )
 
 // Exercise the real core on loopback. Two different HTTP servers
@@ -64,9 +67,14 @@ func TestLoopback(t *testing.T) {
 	// A test VLESS endpoint sends any TCP request to a different HTTP server.
 	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "vpn") }))
 	defer second.Close()
+	sshPort := sshFixture(t, "tunnel")
+	directPort := sshFixture(t, "direct")
 	start(object{
-		"inbounds":  []object{{"type": "vless", "listen": "127.0.0.1", "listen_port": service, "users": []object{{"uuid": uid}}, "tls": object{"enabled": true, "certificate": cert, "key": keyPEM}}},
-		"route":     object{"rules": []object{{"action": "route", "outbound": "local", "override_address": "127.0.0.1", "override_port": second.Listener.Addr().(*net.TCPAddr).Port}}},
+		"inbounds": []object{{"type": "vless", "listen": "127.0.0.1", "listen_port": service, "users": []object{{"uuid": uid}}, "tls": object{"enabled": true, "certificate": cert, "key": keyPEM}}},
+		"route": object{"rules": []object{
+			{"port": []int{22, 2222}, "action": "route", "outbound": "local", "override_address": "127.0.0.1", "override_port": sshPort},
+			{"action": "route", "outbound": "local", "override_address": "127.0.0.1", "override_port": second.Listener.Addr().(*net.TCPAddr).Port},
+		}},
 		"outbounds": []object{{"type": "direct", "tag": "local"}},
 	}, &log1)
 	link := fmt.Sprintf("vless://%s@127.0.0.1:%d?security=tls&sni=example.com", uid, service)
@@ -78,6 +86,25 @@ func TestLoopback(t *testing.T) {
 	json.Unmarshal(cfg, &c)
 	c["inbounds"].([]any)[0] = object{"tag": "device", "type": "socks", "listen": "127.0.0.1", "listen_port": device}
 	c["route"].(object)["auto_detect_interface"] = false
+	// Redirect the test's direct SSH targets to a high local port. Keep all
+	// production rules (including fake IP restoration) and their order intact.
+	var routes []any
+	for _, item := range c["route"].(object)["rules"].([]any) {
+		r := item.(object)
+		if r["outbound"] == "direct" {
+			sub := object{}
+			for k, v := range r {
+				sub[k] = v
+			}
+			sub["port"] = []int{22, 2222}
+			sub["network"] = "tcp"
+			sub["override_address"] = "127.0.0.1"
+			sub["override_port"] = directPort
+			routes = append(routes, sub)
+		}
+		routes = append(routes, item)
+	}
+	c["route"].(object)["rules"] = routes
 	c["outbounds"].([]any)[0].(object)["tls"].(object)["certificate"] = cert
 	c["dns"].(object)["servers"].([]any)[0] = object{"type": "hosts", "tag": "outside", "predefined": object{"bypass.test": "127.0.0.1", "a.bypass.test": "127.0.0.1", "a.direct.test": "127.0.0.1"}}
 	c["dns"].(object)["servers"].([]any)[1] = object{"type": "hosts", "tag": "inside", "predefined": object{"bypass.test": "192.0.2.1", "unlisted.test": []string{"192.0.2.10", "2001:db8::10"}}}
@@ -131,6 +158,55 @@ func TestLoopback(t *testing.T) {
 		}
 		t.Logf("%s (probe=%t) → %s", test.domain, test.check, b)
 	}
+	socks, err := proxy.SOCKS5("tcp", fmt.Sprintf("127.0.0.1:%d", device), nil, &net.Dialer{Timeout: 2 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+		return socks.(proxy.ContextDialer).DialContext(ctx, "tcp", "1.1.1.1:53")
+	}}
+	// OpenSSH resolves the host first and hands a numeric address to TCP.
+	ips, err := lookup.LookupIP(ctx, "ip4", "a.bypass.test.")
+	if err != nil || len(ips) == 0 || !strings.HasPrefix(ips[0].String(), "198.18.") {
+		t.Fatalf("fake DNS: %v %v", ips, err)
+	}
+	for _, test := range []struct{ address, want string }{
+		{ips[0].String() + ":22", "direct"}, {"203.0.113.5:22", "direct"}, {"a.direct.test:2222", "direct"},
+		{"192.0.2.10:22", "tunnel"}, {"unlisted.test:2222", "tunnel"},
+	} {
+		start := time.Now()
+		conn, err := socks.(proxy.ContextDialer).DialContext(ctx, "tcp", test.address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn.SetDeadline(time.Now().Add(2 * time.Second))
+		greeting, err := bufio.NewReader(conn).ReadString('\n')
+		conn.Close()
+		if err != nil || greeting != "SSH-2.0-"+test.want+"\r\n" {
+			t.Fatalf("SSH %s: got %q %v", test.address, greeting, err)
+		}
+		t.Logf("SSH %s → %s in %v", test.address, test.want, time.Since(start))
+	}
+}
+
+func sshFixture(t *testing.T, name string) int {
+	t.Helper()
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			io.WriteString(c, "SSH-2.0-"+name+"\r\n")
+			c.Close()
+		}
+	}()
+	return l.Addr().(*net.TCPAddr).Port
 }
 
 func encodeKey(t *testing.T, key any) string {
