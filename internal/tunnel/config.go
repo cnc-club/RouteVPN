@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/netip"
+	"runtime"
 	"strings"
 )
 
@@ -70,7 +71,14 @@ func Build(req Request, probe Probe) ([]byte, error) {
 	}
 	dns := object{"servers": []object{bootstrap, protected}, "final": "inside", "strategy": strategy}
 	direct := object{"type": "direct", "tag": "direct", "domain_resolver": "outside", "connect_timeout": "15s"}
-	tun := object{"type": "tun", "tag": "device", "address": []string{tun4 + "/30", tun6 + "/126"}, "auto_route": true, "strict_route": true, "dns_mode": "hijack", "mtu": 1400, "stack": "mixed"}
+	stack := "mixed"
+	if runtime.GOOS == "darwin" {
+		// Direct domain exceptions use fake IPs, so even those TCP streams
+		// enter utun. Avoid reflecting SSH packets through the macOS TCP
+		// stack a second time. Keep DNS and outbound selection unchanged.
+		stack = "gvisor"
+	}
+	tun := object{"type": "tun", "tag": "device", "address": []string{tun4 + "/30", tun6 + "/126"}, "auto_route": true, "strict_route": true, "dns_mode": "hijack", "mtu": 1400, "stack": stack}
 	check := object{"type": "socks", "tag": "health", "listen": "127.0.0.1", "listen_port": probe.Port, "users": []object{{"username": "probe", "password": probe.Password}}}
 	routes := []object{}
 	if p.Kind == "WireGuard" || v4only {

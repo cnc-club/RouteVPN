@@ -67,8 +67,8 @@ func TestLoopback(t *testing.T) {
 	// A test VLESS endpoint sends any TCP request to a different HTTP server.
 	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "vpn") }))
 	defer second.Close()
-	sshPort := sshFixture(t, "tunnel")
-	directPort := sshFixture(t, "direct")
+	sshPort, tunnelKey := sshFixture(t, "tunnel")
+	directPort, directKey := sshFixture(t, "direct")
 	start(object{
 		"inbounds": []object{{"type": "vless", "listen": "127.0.0.1", "listen_port": service, "users": []object{{"uuid": uid}}, "tls": object{"enabled": true, "certificate": cert, "key": keyPEM}}},
 		"route": object{"rules": []object{
@@ -109,7 +109,7 @@ func TestLoopback(t *testing.T) {
 	c["dns"].(object)["servers"].([]any)[0] = object{"type": "hosts", "tag": "outside", "predefined": object{"bypass.test": "127.0.0.1", "a.bypass.test": "127.0.0.1", "a.direct.test": "127.0.0.1"}}
 	c["dns"].(object)["servers"].([]any)[1] = object{"type": "hosts", "tag": "inside", "predefined": object{"bypass.test": "192.0.2.1", "unlisted.test": []string{"192.0.2.10", "2001:db8::10"}}}
 	start(c, &log2)
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	for _, p := range []int{device, service} {
 		for {
@@ -186,27 +186,16 @@ func TestLoopback(t *testing.T) {
 			t.Fatalf("SSH %s: got %q %v", test.address, greeting, err)
 		}
 		t.Logf("SSH %s → %s in %v", test.address, test.want, time.Since(start))
-	}
-}
-
-func sshFixture(t *testing.T, name string) int {
-	t.Helper()
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { l.Close() })
-	go func() {
-		for {
-			c, err := l.Accept()
-			if err != nil {
-				return
-			}
-			io.WriteString(c, "SSH-2.0-"+name+"\r\n")
-			c.Close()
+		conn, err = socks.(proxy.ContextDialer).DialContext(ctx, "tcp", test.address)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}()
-	return l.Addr().(*net.TCPAddr).Port
+		key := directKey
+		if test.want == "tunnel" {
+			key = tunnelKey
+		}
+		sshTyping(t, conn, test.address, key)
+	}
 }
 
 func encodeKey(t *testing.T, key any) string {
