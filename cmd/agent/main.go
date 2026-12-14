@@ -30,7 +30,7 @@ func main() {
 	}
 	defer conn.Close()
 	core := control.Sibling(control.CoreName)
-	if control.Verify(core, control.CoreSHA) != nil || !prepare() {
+	if control.VerifyCore(core) != nil || !prepare() {
 		fmt.Fprintln(conn, "damaged")
 		return
 	}

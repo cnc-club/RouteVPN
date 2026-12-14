@@ -14,7 +14,16 @@ import (
 
 const CoreName = "sing-box.exe"
 const CoreSHA = "3b05bed4dcbfcaf2cea3de786486d8bcc0354582b104a31db67c3a7c27ff9b2c"
+const cronetSHA = "605af9efeb8daeab3926f6c3f34e0f075edf31645e2952be2e2a5dca13a97fc2"
 const prefix = "\\\\.\\pipe\\routevpn-"
+
+// The upstream Windows build ships a separate Cronet library beside the core.
+func VerifyCore(file string) error {
+	if err := Verify(file, CoreSHA); err != nil {
+		return err
+	}
+	return Verify(filepath.Join(filepath.Dir(file), "libcronet.dll"), cronetSHA)
+}
 
 func Dial(address string) (net.Conn, error) {
 	if !strings.HasPrefix(address, prefix) || len(address) != len(prefix)+48 {
@@ -39,7 +48,7 @@ type shellExecuteInfo struct {
 
 func Open(ctx context.Context) (net.Conn, error) {
 	agent := Sibling("route-agent.exe")
-	if Verify(agent, AgentSHA) != nil || Verify(Sibling(CoreName), CoreSHA) != nil {
+	if Verify(agent, AgentSHA) != nil || VerifyCore(Sibling(CoreName)) != nil {
 		return nil, Damaged
 	}
 	pipe := prefix + Token()

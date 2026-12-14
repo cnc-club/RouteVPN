@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="328" viewBox="0 0 640 328">
+  <defs>
+    <linearGradient id="paper" x2="0.85" y2="1">
+      <stop stop-color="#eef5ff"/>
+      <stop offset="0.56" stop-color="#f8fbff"/>
+      <stop offset="1" stop-color="#e1f8f4"/>
+    </linearGradient>
+    <linearGradient id="arrow">
+      <stop stop-color="#35ae9e"/>
+      <stop offset="1" stop-color="#285b91"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="328" fill="url(#paper)"/>
+  <g fill="none" stroke-width="3">
+    <path d="M-8 106h26a32 32 0 0 0 32-32V62a30 30 0 0 1 30-30h22" stroke="#cfdef0"/>
+    <path d="M536 296h23a30 30 0 0 0 30-30v-12a32 32 0 0 1 32-32h27" stroke="#bfeae5"/>
+  </g>
+  <circle cx="102" cy="32" r="6" fill="#accbe6"/>
+  <circle cx="536" cy="296" r="6" fill="#91dcd1"/>
+  <g text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif">
+    <text x="320" y="55" font-size="27" font-weight="bold" fill="#173456">Установка RouteVPN</text>
+    <text x="320" y="86" font-size="16" fill="#3f5974">Перетащите приложение в папку «Программы»</text>
+  </g>
+  <path d="M278 190h84m-16-16 16 16-16 16" fill="none" stroke="url(#arrow)" stroke-width="6"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

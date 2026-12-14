@@ -29,6 +29,8 @@ type service struct {
 	hash string
 }
 
+func VerifyCore(file string) error { return Verify(file, CoreSHA) }
+
 func (s service) valid() bool {
 	_, err := hex.DecodeString(s.hash)
 	return s.uid > 0 && s.uid < 1<<31 && err == nil && len(s.hash) == 40
@@ -91,7 +93,7 @@ func (s service) installed() bool {
 	}
 	p, err := os.ReadFile(s.path())
 	return err == nil && string(p) == s.plist() && Verify(s.dir()+"/route-agent", AgentSHA) == nil &&
-		Verify(s.dir()+"/sing-box", CoreSHA) == nil
+		VerifyCore(s.dir()+"/sing-box") == nil
 }
 
 // The one-time system dialog installs fixed files, never a user-supplied
@@ -139,7 +141,7 @@ func (s service) change(ctx context.Context, remove bool) error {
 		}
 	}
 	agent, core := Sibling("route-agent"), Sibling(CoreName)
-	if !remove && (Verify(agent, AgentSHA) != nil || Verify(core, CoreSHA) != nil) {
+	if !remove && (Verify(agent, AgentSHA) != nil || VerifyCore(core) != nil) {
 		return Damaged
 	}
 	cmd := exec.CommandContext(ctx, "/usr/bin/osascript", "-")

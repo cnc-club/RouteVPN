@@ -7,11 +7,12 @@ export PATH="$DL/go/bin:$ROOT/.build/gopath/bin:$PATH"
 export GOPATH="$ROOT/.build/gopath" GOCACHE="$ROOT/.build/cache"
 export MACOSX_DEPLOYMENT_TARGET=26.0
 V=1.14.9
-APP="${ROUTEVPN_DIST:-$ROOT/dist}/RouteVPN.app"
+OUT="${ROUTEVPN_STAGE:-$ROOT}"
+APP="${ROUTEVPN_DIST:-$OUT/dist}/RouteVPN.app"
 BUNDLE="$APP/Contents"
 BIN="$BUNDLE/MacOS"
 RES="$BUNDLE/Resources"
-WIN="$ROOT/.build/RouteVPN"
+WIN="${ROUTEVPN_STAGE:-$ROOT/.build}/RouteVPN"
 mkdir -p "$BIN" "$RES" "$DL" "$WIN" "$ROOT/.build/icon.iconset"
 cd "$DL"
 download(){
@@ -23,7 +24,7 @@ download windows-amd64.zip win.zip 51fe912f6b357aca1863a747e9e521603c922fdc1557e
 tar -xzf mac.tar.gz
 unzip -oq win.zip
 cp "sing-box-$V-darwin-arm64/sing-box" "$BIN/sing-box"
-cp "sing-box-$V-windows-amd64/sing-box.exe" "$WIN/sing-box.exe"
+cp "sing-box-$V-windows-amd64/"{sing-box.exe,libcronet.dll} "$WIN/"
 cd "$ROOT"
 go mod download
 go mod verify
@@ -53,6 +54,7 @@ rsrc -arch amd64 -ico .build/icon.ico -o cmd/desktop/icon_windows_amd64.syso
  cat "$(go list -m -f '{{.Dir}}' github.com/jchv/go-webview2)"/webviewloader/sdk/LICENSE.txt
 } > "$RES/NOTICES.txt"
 cp "$RES/NOTICES.txt" "$WIN/"
+printf '\nlibcronet.dll from the sing-box %s Windows release (https://github.com/SagerNet/cronet-go)\n' "$V" >> "$WIN/NOTICES.txt"
 cp LICENSE "$RES/LICENSE"
 cp LICENSE "$WIN/LICENSE"
 go build -trimpath -ldflags='-s -w' -o "$BIN/route-agent" ./cmd/agent
@@ -64,7 +66,7 @@ codesign --verify --deep --strict "$APP"
 export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
 go build -trimpath -ldflags='-s -w' -o "$WIN/route-agent.exe" ./cmd/agent
 go build -trimpath -ldflags="-s -w -H windowsgui -X routevpn/internal/control.AgentSHA=$(digest "$WIN/route-agent.exe")" -o "$WIN/RouteVPN.exe" ./cmd/desktop
-if [ -e README.md ]; then cp README.md "$WIN/README.txt"; fi
-(cd .build && zip -q -r -FS "$ROOT/RouteVPN-Windows-x64.zip" RouteVPN)
-ditto -c -k --keepParent "$APP" RouteVPN-macOS-arm64.zip
+cp README.md "$WIN/README.txt"
+(cd "$WIN/.." && zip -q -X -FS "$OUT/RouteVPN-Windows-x64.zip" RouteVPN/{RouteVPN.exe,route-agent.exe,sing-box.exe,libcronet.dll,LICENSE,NOTICES.txt,README.txt})
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$OUT/RouteVPN-macOS-arm64.zip"
 echo 'RouteVPN ready'

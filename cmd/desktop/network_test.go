@@ -44,7 +44,7 @@ func TestSelectedProfile(t *testing.T) {
 		t.Fatal("missing selection")
 	}
 	bin := os.Getenv("ROUTEVPN_CORE")
-	if control.Verify(bin, control.CoreSHA) != nil {
+	if control.VerifyCore(bin) != nil {
 		t.Fatal("unexpected core digest")
 	}
 	raw, e := readSecret(settings.Selected)
