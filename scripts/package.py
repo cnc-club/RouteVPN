@@ -37,12 +37,21 @@ def mac_disk(stage, output):
         "background": str(stage / "background.png"),
         "window_rect": ((200, 160), (640, 328)),
         "icon_locations": {"RouteVPN.app": (154, 190), "Applications": (486, 190)},
-        "hide_extensions": ["RouteVPN.app"],
         "icon_size": 112,
         "text_size": 14,
         "format": "UDZO",
     })
     run("hdiutil", "verify", output)
+    # Finder flags (including hiding .app) can invalidate an otherwise signed bundle.
+    mount = stage / "mounted"
+    mount.mkdir()
+    run("hdiutil", "attach", "-readonly", "-quiet", "-nobrowse", "-mountpoint", mount, output)
+    try:
+        run("codesign", "--verify", "--deep", "--strict", mount / "RouteVPN.app")
+        if os.readlink(mount / "Applications") != "/Applications":
+            raise ValueError("Incorrect Applications link on the disk image")
+    finally:
+        run("hdiutil", "detach", "-quiet", mount)
 
 
 def windows_setup(stage, output):
