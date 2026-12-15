@@ -22,6 +22,10 @@ func main() {
 	if len(os.Args) != 2 {
 		return
 	}
+	if os.Args[1] == "--test-vless" {
+		fmt.Println(profileCheckCommand())
+		return
+	}
 	conn, e := control.Dial(os.Args[1])
 	if e != nil {
 		return

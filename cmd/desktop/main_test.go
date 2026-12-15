@@ -95,6 +95,27 @@ func TestConnectionStatus(t *testing.T) {
 	}
 }
 
+func TestOfflineProfileCheck(t *testing.T) {
+	var a App
+	a.ProfileTest = true
+	a.Profiles = []Profile{{ID: "test", Kind: "VLESS"}}
+	a.Selected = "test"
+	a.session = &session{}
+	if a.action(request{Action: "testProfile"}) == nil || a.Monitoring {
+		t.Fatal("must not test with the tunnel up")
+	}
+	a.session = nil
+	a.Profiles[0].Kind = "WireGuard"
+	if a.action(request{Action: "testProfile"}) == nil {
+		t.Fatal("attempted VLESS test on a WireGuard profile")
+	}
+	if !strings.HasPrefix(profileReport("online"), "VLESS-OK") ||
+		!strings.Contains(profileReport("offline-timeout"), "VPN-02") ||
+		strings.Contains(profileReport("private output"), "private") {
+		t.Fatal("unexpected offline diagnostic")
+	}
+}
+
 func TestIPv4Settings(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(file, []byte(`{"Auto":true,"Rules":["example.net"]}`), 0600); err != nil {

@@ -1,18 +1,26 @@
 package main
 
 import (
-	"golang.org/x/sys/windows"
+	"context"
+	"encoding/json"
+	"io"
+	"os"
 	"os/exec"
 	"syscall"
+	"time"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
+	"routevpn/internal/control"
 )
 
 // This console worker is launched with SW_HIDE. A job object also reclaims
 // the child if Windows terminates the worker before it can send Ctrl+Break.
 func prepare() bool {
-	if !windows.GetCurrentProcessToken().IsElevated() {
-		return false
-	}
+	return windows.GetCurrentProcessToken().IsElevated() && prepareJob()
+}
+
+func prepareJob() bool {
 	job, e := windows.CreateJobObject(nil, nil)
 	if e != nil {
 		return false
@@ -23,6 +31,25 @@ func prepare() bool {
 		return false
 	}
 	return windows.AssignProcessToJobObject(job, windows.CurrentProcess()) == nil
+}
+
+// Started without runas, via stdin and stdout only. Killing this process
+// on cancellation also reclaims its temporary, loopback-only core.
+func profileCheckCommand() string {
+	core := control.Sibling(control.CoreName)
+	if control.VerifyCore(core) != nil || !prepareJob() {
+		return "unavailable"
+	}
+	var input struct {
+		Profile   string
+		AllowIPv6 bool
+	}
+	if json.NewDecoder(io.LimitReader(os.Stdin, 512*1024)).Decode(&input) != nil {
+		return "invalid"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	return checkProfile(ctx, core, input.Profile, input.AllowIPv6)
 }
 func setGroup(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP, HideWindow: true}

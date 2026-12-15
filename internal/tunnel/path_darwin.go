@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// macOS keeps the core's automatic route tracking.
+func routeSource(netip.Addr) uplink { return uplink{} }
+
 func via(ip netip.Addr) string {
 	family := "-inet"
 	if ip.Is6() {

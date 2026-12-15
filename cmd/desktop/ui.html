@@ -146,6 +146,8 @@ dialog #pick{margin:10px 0 3px}
 <button id="inspect" class="link"><svg><use href="#branch"/></svg><span class="full">Проверить маршрут</span><span class="short">Маршрут</span></button></div>
 </main>
 <dialog id="diagnosis"><h2>Проверка маршрута</h2>
+<div id="profileCheck" hidden><p>Проверить VLESS без изменения маршрутов Windows. Для остальных программ VPN останется выключенным.</p>
+<button type="button" class="soft" id="testProfile">Проверить профиль VLESS</button></div>
 <p id="routeInfo">Проверка правил и системных маршрутов для нового соединения. Браузер может использовать собственный DNS.</p>
 <p id="sshInfo" hidden>При включённом VPN проверим ответ SSH на указанном порту без входа и ключей. Для исключений соединение пойдёт напрямую.</p>
 <form id="inspectForm">
@@ -234,12 +236,13 @@ function render(){
  $('apply').disabled=!['online','offline','conflict'].includes(state.Status);
  $('pendingHint').hidden=!state.Pending;
  if($('diagnosis').open){
-   for(const id of ['runTest','ssh','target'])$(id).disabled=state.Monitoring;
+   $('profileCheck').hidden=!(state.ProfileTest&&off&&p?.Kind==='VLESS');
+   for(const id of ['runTest','ssh','target','testProfile'])$(id).disabled=state.Monitoring;
    $('sshPort').disabled=state.Monitoring||!$('ssh').checked;
  }
  if($('diagnosis').open&&$('report').dataset.asked){
    $('report').hidden=false;
-   $('report').textContent=state.Monitoring?($('ssh').checked?'Ждём ответ SSH…':'Проверяем…'):state.Report;
+   $('report').textContent=state.Monitoring?($('report').dataset.asked==='vless'?'Проверяем профиль VLESS…':$('ssh').checked?'Ждём ответ SSH…':'Проверяем…'):state.Report;
  }
  const values=state.Rules||[];const key=JSON.stringify(values);
  if(key===prevRules)return;prevRules=key;
@@ -274,6 +277,7 @@ $('ssh').onchange=()=>{
 $('target').oninput=$('sshPort').oninput=resetReport;
 $('inspect').onclick=()=>{$('ssh').checked=false;$('ssh').onchange();$('diagnosis').showModal();render();$('target').focus()};
 $('diagnosis').onclose=()=>{if(state.Monitoring)send('cancelCheck').catch(warn)};
+$('testProfile').onclick=run(async()=>{$('report').dataset.asked='vless';await send('testProfile')});
 $('inspectForm').onsubmit=run(async()=>{
  $('report').dataset.asked='1';
  const ssh=$('ssh').checked;

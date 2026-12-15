@@ -37,12 +37,39 @@ func Build(req Request, probe Probe) ([]byte, error) {
 }
 
 func build(req Request, probe Probe, windows bool) ([]byte, error) {
+	return makeConfig(req, probe, windows, routeSource)
+}
+
+// ProfileCheck runs an isolated VLESS connection over the ordinary OS
+// route. It never creates a TUN or accepts bypass rules from the caller.
+func ProfileCheck(profile string, allowIPv6 bool, probe Probe) ([]byte, error) {
+	return makeConfig(Request{Profile: profile, AllowIPv6: allowIPv6}, probe, true, nil)
+}
+
+type uplink struct {
+	name string
+	addr netip.Addr
+}
+
+func (u uplink) bind(out object) {
+	if u.name == "" || !u.addr.Is4() || !u.addr.IsGlobalUnicast() || u.addr.String() == tun4 {
+		return
+	}
+	out["bind_interface"] = u.name
+	out["inet4_bind_address"] = u.addr.String()
+}
+
+func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) uplink) ([]byte, error) {
 	p, e := Parse(req.Profile)
 	if e != nil {
 		return nil, e
 	}
 	if err := p.ValidateMode(req.AllowIPv6); err != nil {
 		return nil, err
+	}
+	checkOnly := source == nil
+	if checkOnly && p.Kind != "VLESS" {
+		return nil, errors.New("Для этой проверки нужен профиль VLESS.")
 	}
 	v4only := !req.AllowIPv6 || p.v4only
 	strategy := "prefer_ipv4"
@@ -66,6 +93,22 @@ func build(req Request, probe Probe, windows bool) ([]byte, error) {
 	// Bootstrap and direct-domain lookups must not depend on the VPN.
 	bootstrap := object{"tag": "outside", "type": "https", "server": "1.1.1.1"}
 	protected := object{"tag": "inside", "type": "https", "server": "1.1.1.1", "detour": "vpn"}
+	if !checkOnly && windows && p.Kind == "VLESS" && v4only {
+		// Pin only the outer transport and its bootstrap resolver to the
+		// route Windows chose before Wintun became the default. Avoid
+		// global VPN endpoint exclusions, including on shared server IPs.
+		resolver := netip.MustParseAddr("1.1.1.1")
+		source(resolver).bind(bootstrap)
+		endpoint, err := netip.ParseAddr(p.Server)
+		if err != nil {
+			// Do not resolve the profile via the system's DNS. Use the
+			// pre-TUN Internet interface for the subsequent DoH result.
+			endpoint = resolver
+		}
+		if endpoint.IsGlobalUnicast() {
+			source(endpoint).bind(p.vpn)
+		}
+	}
 	if v4only {
 		p.dns = p.dns4
 	}
@@ -106,7 +149,9 @@ func build(req Request, probe Probe, windows bool) ([]byte, error) {
 		// Resolve the health check inside the tunnel, using the same family as clients.
 		routes = append(routes, object{"inbound": "health", "action": "resolve", "server": "inside", "strategy": strategy})
 	}
-	routes = append(routes, object{"port": 53, "inbound": "device", "action": "hijack-dns"})
+	if !checkOnly {
+		routes = append(routes, object{"port": 53, "inbound": "device", "action": "hijack-dns"})
+	}
 	// Keep both addresses on TUN. Without its IPv6 route the OS can fall back
 	// to the physical interface. Reject cached or independently resolved IPv6
 	// before sniffing, so TCP clients can immediately retry the IPv4 address.
@@ -114,6 +159,7 @@ func build(req Request, probe Probe, windows bool) ([]byte, error) {
 		routes = append(routes, object{"ip_version": 6, "action": "reject", "no_drop": true})
 	}
 	routes = append(routes, object{"inbound": "health", "action": "route", "outbound": "vpn"})
+	healthRules := routes
 	var dnsRules []object
 	if v4only {
 		// NOERROR with an empty answer leaves the A result intact, unlike NXDOMAIN.
@@ -172,6 +218,11 @@ func build(req Request, probe Probe, windows bool) ([]byte, error) {
 	} else {
 		p.vpn["connect_timeout"] = "15s"
 		out["outbounds"] = []object{p.vpn, direct}
+	}
+	if checkOnly {
+		out["inbounds"] = []object{check}
+		out["outbounds"] = []object{p.vpn}
+		out["route"] = object{"default_domain_resolver": "outside", "final": "vpn", "rules": healthRules}
 	}
 	return json.Marshal(out)
 }

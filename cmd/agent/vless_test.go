@@ -43,6 +43,23 @@ func TestVLESSHealth(t *testing.T) {
 	t.Run("NamesUnavailable", func(t *testing.T) { testVLESSHealth(t, core, false, true) })
 }
 
+func TestProfileCheckRefused(t *testing.T) {
+	core := os.Getenv("ROUTEVPN_CORE")
+	if core == "" {
+		t.Skip("set ROUTEVPN_CORE")
+	}
+	unused, err := newProbe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	link := fmt.Sprintf("vless://00112233-4455-4677-8899-aabbccddeeff@127.0.0.1:%d?security=tls&sni=example.com", unused.Port)
+	if code := checkProfile(ctx, core, link, false); code != "offline-server" {
+		t.Fatalf("closed VLESS endpoint gave %q", code)
+	}
+}
+
 func testVLESSHealth(t *testing.T, core string, native, brokenDNS bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
@@ -69,7 +86,12 @@ func testVLESSHealth(t *testing.T, core string, native, brokenDNS bool) {
 	}
 	const uuid = "00112233-4455-4677-8899-aabbccddeeff"
 	link := fmt.Sprintf("vless://%s@127.0.0.1:%d?security=tls&sni=example.com", uuid, peer.Port)
-	config, err := tunnel.Build(tunnel.Request{Profile: link}, probe)
+	var config []byte
+	if native {
+		config, err = tunnel.Build(tunnel.Request{Profile: link}, probe)
+	} else {
+		config, err = tunnel.ProfileCheck(link, false, probe)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,8 +106,11 @@ func testVLESSHealth(t *testing.T, core string, native, brokenDNS bool) {
 		tun["route_address"] = []string{"192.0.2.0/24"}
 		tun["dns_mode"] = "disabled"
 	} else {
-		ins = ins[1:]
-		cfg["route"].(object)["auto_detect_interface"] = false
+		if len(ins) != 1 || ins[0].(object)["tag"] != "health" || cfg["route"].(object)["auto_detect_interface"] != nil {
+			t.Fatal("standalone check must not manage routes")
+		}
+		// Only the test peer needs a direct outbound to its local fixture.
+		cfg["outbounds"] = append(cfg["outbounds"].([]any), object{"type": "direct", "tag": "direct"})
 	}
 	cfg["inbounds"] = append(ins, object{"type": "vless", "tag": "peer", "listen": "127.0.0.1", "listen_port": peer.Port,
 		"users": []object{{"uuid": uuid}}, "tls": object{"enabled": true, "certificate": certPEM, "key": keyPEM}})

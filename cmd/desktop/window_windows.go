@@ -1,14 +1,50 @@
 package main
 
 import (
-	"golang.org/x/sys/windows/registry"
+	"bytes"
+	"context"
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
 	"unsafe"
 
 	webview "github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+	"routevpn/internal/control"
 )
+
+func runProfileCheck(ctx context.Context, id string, allowIPv6 bool) string {
+	agent := control.Sibling("route-agent.exe")
+	if control.Verify(agent, control.AgentSHA) != nil || control.VerifyCore(control.Sibling(control.CoreName)) != nil {
+		return control.Damaged.Error()
+	}
+	raw, err := readSecret(id)
+	if err != nil {
+		return secretError.Error()
+	}
+	data, err := json.Marshal(struct {
+		Profile   string
+		AllowIPv6 bool
+	}{raw, allowIPv6})
+	if err != nil {
+		return secretError.Error()
+	}
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, agent, "--test-vless")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	cmd.Stdin = bytes.NewReader(data)
+	out, err := cmd.Output()
+	if err != nil {
+		return "Не удалось запустить проверку профиля."
+	}
+	return profileReport(strings.TrimSpace(string(out)))
+}
 
 func serviceCommand(action string) bool { return false }
 

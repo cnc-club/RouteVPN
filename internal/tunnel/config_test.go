@@ -3,6 +3,7 @@ package tunnel
 import (
 	"bytes"
 	"encoding/json"
+	"net/netip"
 	"os"
 	"os/exec"
 	"reflect"
@@ -35,6 +36,90 @@ func TestInvalidProfiles(t *testing.T) {
 func TestCore(t *testing.T) {
 	t.Run("macOS", func(t *testing.T) { testCore(t, false) })
 	t.Run("Windows", func(t *testing.T) { testCore(t, true) })
+}
+
+func TestIsolatedProfileConfiguration(t *testing.T) {
+	if _, err := ProfileCheck(WG, false, Probe{}); err == nil {
+		t.Fatal("accepted a non-VLESS profile")
+	}
+	for _, dual := range []bool{false, true} {
+		cfg, err := ProfileCheck(strings.Replace(Link, "203.0.113.5", "vpn.example.org", 1), dual, Probe{39232, "test-only"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c object
+		if err := json.Unmarshal(cfg, &c); err != nil {
+			t.Fatal(err)
+		}
+		ins, outs := c["inbounds"].([]any), c["outbounds"].([]any)
+		if len(ins) != 1 || ins[0].(object)["listen"] != "127.0.0.1" || len(ins[0].(object)["users"].([]any)) != 1 ||
+			len(outs) != 1 || outs[0].(object)["type"] != "vless" || c["route"].(object)["final"] != "vpn" ||
+			bytes.Contains(cfg, []byte("bind_interface")) || bytes.Contains(cfg, []byte("auto_route")) {
+			t.Fatal("unsafe diagnostic path")
+		}
+		if bin := os.Getenv("ROUTEVPN_CORE"); bin != "" {
+			cmd := exec.Command(bin, "check", "-c", "stdin")
+			cmd.Stdin = bytes.NewReader(cfg)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+		}
+	}
+}
+
+func TestWindowsVLESSUplink(t *testing.T) {
+	for _, tt := range []struct {
+		name, server, iface    string
+		windows, dual, missing bool
+	}{
+		{"routed server", "203.0.113.5", "Ethernet", true, false, false},
+		{"named server", "vpn.example.org", "Wi-Fi", true, false, false},
+		{"test peer", "127.0.0.1", "", true, false, false},
+		{"route unavailable", "203.0.113.5", "", true, false, true},
+		{"dual stack", "vpn.example.org", "", true, true, false},
+		{"macOS", "203.0.113.5", "", false, false, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := Request{Profile: strings.Replace(Link, "203.0.113.5", tt.server, 1), AllowIPv6: tt.dual}
+			cfg, err := makeConfig(req, Probe{39232, "test-only"}, tt.windows, func(ip netip.Addr) uplink {
+				if tt.missing {
+					return uplink{}
+				}
+				if ip.String() == "203.0.113.5" {
+					return uplink{"Ethernet", netip.MustParseAddr("10.0.0.21")}
+				}
+				return uplink{"Wi-Fi", netip.MustParseAddr("192.168.1.17")}
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var c object
+			if err := json.Unmarshal(cfg, &c); err != nil {
+				t.Fatal(err)
+			}
+			vpn := c["outbounds"].([]any)[0].(object)
+			iface, _ := vpn["bind_interface"].(string)
+			ip, _ := vpn["inet4_bind_address"].(string)
+			if iface != tt.iface || ip != (map[string]string{"Ethernet": "10.0.0.21", "Wi-Fi": "192.168.1.17"})[tt.iface] {
+				t.Fatalf("unexpected outer binding %q %q", iface, ip)
+			}
+			dns := c["dns"].(object)["servers"].([]any)
+			if tt.iface != "" && dns[0].(object)["bind_interface"] != "Wi-Fi" {
+				t.Fatal("wrong DNS bootstrap route")
+			}
+			if dns[1].(object)["detour"] != "vpn" || dns[1].(object)["bind_interface"] != nil ||
+				c["route"].(object)["final"] != "vpn" || c["inbounds"].([]any)[0].(object)["route_exclude_address"] != nil {
+				t.Fatal("physical uplink must not bypass VPN protection")
+			}
+			if bin := os.Getenv("ROUTEVPN_CORE"); bin != "" {
+				cmd := exec.Command(bin, "check", "-c", "stdin")
+				cmd.Stdin = bytes.NewReader(cfg)
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, out)
+				}
+			}
+		})
+	}
 }
 
 func testCore(t *testing.T, windows bool) {

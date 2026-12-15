@@ -25,6 +25,8 @@ import (
 	"routevpn/internal/control"
 )
 
+func runProfileCheck(context.Context, string, bool) string { return "" }
+
 func serviceCommand(action string) bool {
 	switch action {
 	case "--install-service", "--remove-service", "--check-service":

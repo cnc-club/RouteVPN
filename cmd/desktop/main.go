@@ -39,6 +39,7 @@ type State struct {
 	Pending         bool
 	Login           bool
 	Monitoring      bool
+	ProfileTest     bool
 	Report          string
 }
 type App struct {
@@ -124,6 +125,9 @@ func main() {
 	runWindow(strings.ReplaceAll(ui, "__TOKEN__", nonce))
 	app.Lock()
 	s := app.session
+	if app.cancelCheck != nil {
+		app.cancelCheck()
+	}
 	app.disconnect()
 	app.Unlock()
 	if s != nil {
@@ -136,6 +140,7 @@ func main() {
 
 func (a *App) load(file string) {
 	a.file = file
+	a.ProfileTest = runtime.GOOS == "windows"
 	a.Status = "off"
 	b, e := os.ReadFile(file)
 	if os.IsNotExist(e) {
@@ -193,11 +198,18 @@ func (a *App) action(q request) error {
 	case "state":
 		a.Login = getLogin()
 		return nil
-	case "inspect", "ssh":
+	case "inspect", "ssh", "testProfile":
 		if a.Monitoring {
 			return nil
 		}
 		running := a.session
+		selected := a.Selected
+		if q.Action == "testProfile" {
+			i := a.profile(selected)
+			if !a.ProfileTest || running != nil || i < 0 || a.Profiles[i].Kind != "VLESS" {
+				return errors.New("Выберите профиль VLESS при отключённом VPN.")
+			}
+		}
 		rules := a.Rules
 		allowIPv6 := a.AllowIPv6
 		live := running != nil && !running.stopping && (a.Status == "online" || a.Status == "conflict" || a.Status == "offline")
@@ -216,7 +228,9 @@ func (a *App) action(q request) error {
 		go func() {
 			defer cancel()
 			var result string
-			if q.Action == "ssh" {
+			if q.Action == "testProfile" {
+				result = runProfileCheck(ctx, selected, allowIPv6)
+			} else if q.Action == "ssh" {
 				result = tunnel.CheckSSH(ctx, q.Value, q.Port, rules, allowIPv6)
 			} else {
 				result = tunnel.Inspect(q.Value, rules, live, allowIPv6)
@@ -225,7 +239,7 @@ func (a *App) action(q request) error {
 			defer a.Unlock()
 			a.cancelCheck = nil
 			a.Monitoring = false
-			if a.session != running || ctx.Err() != nil {
+			if a.session != running || ctx.Err() != nil || q.Action == "testProfile" && (a.Selected != selected || a.AllowIPv6 != allowIPv6) {
 				a.Report = "Состояние VPN изменилось. Проверьте ещё раз."
 			} else {
 				a.Report = result
@@ -368,6 +382,9 @@ func (a *App) connect() error {
 	if a.session != nil {
 		return nil
 	}
+	if a.cancelCheck != nil {
+		a.cancelCheck()
+	}
 	if a.profile(a.Selected) < 0 {
 		return errors.New("Сначала добавьте профиль.")
 	}
@@ -490,15 +507,31 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 	}
 }
 
+func profileReport(code string) string {
+	switch code {
+	case "online":
+		return "VLESS-OK · Профиль работает без виртуального адаптера. Если после подключения возникает VPN-02, связь теряется при включении туннеля Windows. Сейчас VPN выключен."
+	case "invalid":
+		return "Проверьте ссылку VLESS и режим «Только IPv4»."
+	}
+	if message, ok := probeMessages[code]; ok {
+		return "Проверка без виртуального адаптера. " + message
+	}
+	return "Не удалось проверить профиль. VPN выключен."
+}
+
 var probeMessages = map[string]string{
 	"offline-local":      "VPN-01 · Сетевой модуль ещё не отвечает на этом компьютере. Если ошибка повторяется, перезапустите RouteVPN.",
-	"offline-timeout":    "VPN-02 · Истекло время ожидания ответа через VPN. Попробуйте другой сервер или сеть.",
-	"offline-closed":     "VPN-03 · Не удалось получить ответ через VPN. Проверьте профиль или выберите другой сервер.",
+	"offline-timeout":    "VPN-02 · Сетевой модуль не успел открыть соединение через VPN.",
+	"offline-closed":     "VPN-03 · Сетевой модуль не открыл соединение через VPN. Ответ от контрольных сайтов не получен.",
 	"offline-cert":       "VPN-04 · Не удалось проверить сертификат контрольного сайта. Проверьте дату и время на компьютере.",
 	"offline-names":      "VPN-05 · Через VPN есть ответ по IP, но оба контрольных сайта недоступны по имени. Возможна проблема с DNS.",
 	"offline-http":       "VPN-06 · Контрольный сайт ответил иначе, чем ожидалось. Соединение через VPN пока не подтверждено.",
 	"offline-reality":    "VPN-07 · Проверка REALITY не прошла. Проверьте время на компьютере и актуальность ссылки VLESS.",
 	"offline-forwarding": "VPN-08 · Ядро обнаружило пересылку IPv4 в Windows. Проверьте, включены ли мобильный хот-спот или общий доступ к интернету.",
+	"offline-server":     "VPN-09 · Ядро не смогло установить TCP-соединение с сервером VLESS.",
+	"offline-handshake":  "VPN-10 · Канал открыт, но не удалось завершить TLS с контрольным сайтом.",
+	"offline-response":   "VPN-11 · TLS с контрольным сайтом установлен, но ответ HTTP не получен.",
 }
 
 // Only display locally defined messages. Clear the diagnostic on recovery,
