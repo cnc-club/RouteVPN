@@ -1,6 +1,6 @@
 # RouteVPN
 
-VPN-клиент для macOS, Windows и Android с раздельным туннелированием по сайтам, IP и подсетям. Подключается к Red Shield VPN и другим провайдерам, которые выдают профили VLESS или WireGuard. Для iPhone доступен проект Xcode.
+VPN-клиент для macOS, Windows, Linux и Android с раздельным туннелированием по сайтам, IP и подсетям. Подключается к Red Shield VPN и другим провайдерам, которые выдают профили VLESS или WireGuard. Для iPhone доступен проект Xcode.
 
 В одном окне можно выбрать профиль, включить VPN, добавить исключения и проверить маршрут сайта. Для работы нужен собственный сервер или профиль провайдера. RouteVPN не связан с Red Shield VPN.
 
@@ -10,6 +10,7 @@ VPN-клиент для macOS, Windows и Android с раздельным тун
 | --- | --- |
 | macOS 12.5 и новее, Intel и Apple Silicon | [DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-macOS-12.5-universal.dmg) · [PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-macOS-12.5-universal.pkg) |
 | Windows 10/11 x64 | [Установщик EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-Windows-x64-Setup.exe) · [Переносной ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-Windows-x64.zip) |
+| Linux x86-64 | [Универсальный архив .tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-linux.1/RouteVPN-Linux-x86_64.tar.gz) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-linux.1/SHA256SUMS.txt) · [Как запустить](docs/linux.md) |
 | Android 9 и новее, ARM64 | [APK 1.0 alpha 2](https://github.com/cnc-club/RouteVPN/releases/download/v1.0.0-android.alpha2/RouteVPN-Android-1.0-alpha2-arm64.apk) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.0.0-android.alpha2/SHA256SUMS.txt) |
 | iPhone с iOS 16 и новее | [Проект Xcode с исходниками](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-iPhone-Xcode.zip) |
 
@@ -30,6 +31,20 @@ VPN-клиент для macOS, Windows и Android с раздельным тун
 В 1.4.0 список **Без VPN** обновляется при добавлении, удалении и сохранении текста. Действующие соединения сохраняют маршрут. В окне программы рядом с профилем появилась кнопка с карандашом. Можно изменить название во время сеанса. Для изменения самого профиля отключите VPN. Вставьте другую ссылку, выберите файл или нажмите **Показать и изменить сохранённые данные**. При этом ключи будут видны на экране.
 
 Сборка macOS подписана локально. После обновления может потребоваться повторное разрешение для сетевого модуля и «Связки ключей». Мобильные версии поддерживают один сохранённый профиль и пока не проверены на устройствах. Для iPhone требуется сборка и подпись в Xcode.
+
+## Linux x86-64
+
+Распакуйте архив целиком и запустите клиент от обычного пользователя.
+
+```sh
+tar -xzf RouteVPN-Linux-x86_64.tar.gz
+cd RouteVPN
+./RouteVPN
+```
+
+Панель откроется в браузере на локальном адресе. Для профилей нужна работающая служба Secret Service, для подключения — TUN и `pkexec` или `sudo`. Вставьте в поле «Без VPN» несколько ссылок и проверьте извлечённые адреса перед добавлением. Кнопка **Выйти** завершает работу приложения. При закрытии одной вкладки VPN продолжает работать. [Подробная инструкция](docs/linux.md).
+
+В изолированной виртуальной машине Alpine Linux x86-64 проверены запуск панели, настройка TUN, смена правил и восстановление маршрутов после отключения. Реальный сервер провайдера и графический запрос прав в этой проверке не использовались.
 
 ## Windows 10/11 x64
 
@@ -198,6 +213,8 @@ VPN-клиент для macOS, Windows и Android с раздельным тун
 - Проверка доступности выполняет HTTPS-запрос к `cp.cloudflare.com/generate_204`, при ошибке — к `www.gstatic.com/generate_204`. Если оба домена недоступны, версия 1.3.3 может дополнительно отправить HTTPS-запрос HEAD к `1.1.1.1`. Ответ по IP служит только для диагностики. Все три запроса идут через отдельный локальный SOCKS-вход со случайным паролем и принудительной отправкой через VPN. Для подтверждения связи нужен ответ HTTP 204 от контрольного сайта и проверка маршрутов.
 
 ## Сборка
+
+Для Linux x86-64 запустите `bash scripts/build-linux.sh` из корня репозитория с Go 1.26.12, Bash, tar и sha256sum или shasum. Скрипт создаст `dist/RouteVPN-Linux-x86_64.tar.gz`. Поддерживается кросс-компиляция с Mac.
 
 Для сборки на Mac нужны Command Line Tools с SDK macOS 13 или новее, `librsvg` и Go 1.26.12. Ветка [Go 1.26 последней поддерживает Monterey](https://go.dev/doc/go1.26). Скрипт собирает универсальное приложение, сетевой модуль и [sing-box 1.14.9](https://github.com/SagerNet/sing-box/tree/v1.14.9) из исходников с целевой версией 12.5. Версия и контрольная сумма модуля sing-box закреплены в [скрипте](scripts/build.sh).
 

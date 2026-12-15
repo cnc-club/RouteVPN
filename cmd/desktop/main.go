@@ -72,7 +72,8 @@ type reply struct {
 	State       State
 	Error       string
 	ErrorLine   int
-	ProfileText string `json:",omitempty"`
+	ProfileText string   `json:",omitempty"`
+	Extracted   []string `json:",omitempty"`
 }
 
 var loginErr = errors.New("Система не разрешила запуск при входе. Проверьте настройки автозапуска.")
@@ -477,7 +478,14 @@ func dispatch(input string) string {
 	app.Lock()
 	defer app.Unlock()
 	var r reply
-	if q.Action == "profileText" {
+	if q.Action == "extractRules" {
+		values, err := tunnel.ExtractRules(q.Value)
+		if err != nil {
+			r.Error = err.Error()
+		} else {
+			r.Extracted = values
+		}
+	} else if q.Action == "profileText" {
 		// Never include key material in State or in polling responses.
 		if app.session != nil || app.Monitoring || q.ID != app.Selected || app.profile(q.ID) < 0 {
 			r.Error = busy.Error()

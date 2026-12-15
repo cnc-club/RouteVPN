@@ -379,8 +379,27 @@ $('profileForm').onsubmit=run(async()=>{
  await send(editID?'edit':'add',{ID:editID,Name:$('name').value,Value:value});$('add').close()
 });
 $('ruleForm').onsubmit=run(async()=>{const value=$('rule').value.trim();if(!value)return;await send('rules',{Rules:[value,...(state.Rules||[])]});$('rule').value='';$('list').scrollTop=0;$('rule').focus()});
-$('rule').onpaste=e=>{const v=e.clipboardData.getData('text');if(v.includes('\n')){e.preventDefault();$('rule').value=v.trim().replace(/\s+/g,' ')}};
 const field=$('rulesText');
+for(const input of [$('rule'),field]){
+ input.addEventListener('paste',run(async e=>{
+  const text=e.clipboardData.getData('text/plain');
+  if(!text.trim())return;
+  const before=input.value,start=input.selectionStart,end=input.selectionEnd;
+  const result=await send('extractRules',{Value:text});
+  if(!result.Extracted?.length || before!==input.value || (input===field&&!$('editor').open))return;
+  const separator=input===field?'\n':', ';
+  let value=result.Extracted.join(separator);
+  if(start&&!/[\s,;]/.test(before[start-1]))value=separator+value;
+  if(end<before.length&&!/[\s,;]/.test(before[end]))value+=separator;
+  input.setRangeText(value,start,end,'end');
+  if(input===field)editChanged();
+ }));
+}
+field.addEventListener('copy',e=>{
+ if(!e.clipboardData)return;
+ e.preventDefault();
+ e.clipboardData.setData('text/plain',field.value.slice(field.selectionStart,field.selectionEnd));
+});
 function editChanged(){
  const n=field.value.split(/[\s,;]+/).filter(Boolean).length,clear=!n&&!!state.Rules?.length;
  field.removeAttribute('aria-invalid');$('editError').hidden=true;

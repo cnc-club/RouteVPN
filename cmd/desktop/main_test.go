@@ -169,6 +169,16 @@ func TestNoCommandsWithoutToken(t *testing.T) {
 	}
 }
 
+func TestPastePreviewDoesNotApplyRoutes(t *testing.T) {
+	before := slices.Clone(app.Rules)
+	b, _ := json.Marshal(request{Token: nonce, Action: "extractRules", Value: "[Сайт](https://site.example:8443/docs) SITE.EXAMPLE"})
+	var r reply
+	if err := json.Unmarshal([]byte(dispatch(string(b))), &r); err != nil || r.Error != "" ||
+		!slices.Equal(r.Extracted, []string{"site.example"}) || !slices.Equal(before, app.Rules) {
+		t.Fatal("paste must return a clean preview without editing the saved list")
+	}
+}
+
 func TestConnectionStatus(t *testing.T) {
 	var a App
 	for code := range probeMessages {
