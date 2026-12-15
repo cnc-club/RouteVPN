@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -81,11 +80,7 @@ func TestSSHConfig(t *testing.T) {
 	for _, profile := range []string{Link, WG} {
 		c := testConfig(t, profile, false)
 		device := c["inbounds"].([]any)[0].(object)
-		wantStack := "mixed"
-		if runtime.GOOS == "darwin" {
-			wantStack = "gvisor"
-		}
-		if device["stack"] != wantStack || device["strict_route"] != true || device["dns_mode"] != "hijack" {
+		if device["stack"] != "gvisor" || device["strict_route"] != true || device["dns_mode"] != "hijack" {
 			t.Fatalf("unexpected TUN processing: %v", device)
 		}
 		if _, bypass := device["route_exclude_address"]; bypass {

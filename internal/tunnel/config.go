@@ -33,6 +33,10 @@ func (p Profile) ValidateMode(allowIPv6 bool) error {
 }
 
 func Build(req Request, probe Probe) ([]byte, error) {
+	return build(req, probe, runtime.GOOS == "windows")
+}
+
+func build(req Request, probe Probe, windows bool) ([]byte, error) {
 	p, e := Parse(req.Profile)
 	if e != nil {
 		return nil, e
@@ -69,19 +73,36 @@ func Build(req Request, probe Probe) ([]byte, error) {
 		protected["type"] = "udp"
 		protected["server"] = p.dns
 	}
-	dns := object{"servers": []object{bootstrap, protected}, "final": "inside", "strategy": strategy}
-	direct := object{"type": "direct", "tag": "direct", "domain_resolver": "outside", "connect_timeout": "15s"}
-	stack := "mixed"
-	if runtime.GOOS == "darwin" {
-		// Direct domain exceptions use fake IPs, so even those TCP streams
-		// enter utun. Avoid reflecting SSH packets through the macOS TCP
-		// stack a second time. Keep DNS and outbound selection unchanged.
-		stack = "gvisor"
+	servers := []object{bootstrap, protected}
+	backup := windows && p.dns == ""
+	if backup {
+		// Keep both DoH transports behind the same VPN outbound. A DNS
+		// server supplied by WireGuard must never fall back to public DNS.
+		servers = append(servers, object{"type": "https", "tag": "inside-backup", "server": "1.0.0.1", "detour": "vpn",
+			"tls": object{"server_name": "cloudflare-dns.com"}})
 	}
-	tun := object{"type": "tun", "tag": "device", "address": []string{tun4 + "/30", tun6 + "/126"}, "auto_route": true, "strict_route": true, "dns_mode": "hijack", "mtu": 1400, "stack": stack}
+	if _, err := netip.ParseAddr(p.Server); windows && err != nil {
+		// Resolve a named VPN endpoint before its tunnel can carry DNS.
+		// Give the DoH dialer two fixed IPv4 targets without calling the OS
+		// resolver, which could already point at the new TUN interface.
+		const resolver = "cloudflare-dns.com"
+		servers = append(servers, object{"type": "hosts", "tag": "bootstrap-addresses",
+			"predefined": object{resolver: []string{"1.1.1.1", "1.0.0.1"}}})
+		bootstrap["server"] = resolver
+		bootstrap["domain_resolver"] = object{"server": "bootstrap-addresses", "strategy": "ipv4_only"}
+		bootstrap["connect_timeout"] = "2s"
+	}
+	dns := object{"final": "inside", "strategy": strategy}
+	direct := object{"type": "direct", "tag": "direct", "domain_resolver": "outside", "connect_timeout": "15s"}
+	// Process TCP inside the core. This avoids the extra Windows firewall
+	// listener used by the mixed stack and TCP reflection on macOS.
+	tun := object{"type": "tun", "tag": "device", "address": []string{tun4 + "/30", tun6 + "/126"}, "auto_route": true, "strict_route": true, "dns_mode": "hijack", "mtu": 1400, "stack": "gvisor"}
 	check := object{"type": "socks", "tag": "health", "listen": "127.0.0.1", "listen_port": probe.Port, "users": []object{{"username": "probe", "password": probe.Password}}}
 	routes := []object{}
-	if p.Kind == "WireGuard" || v4only {
+	if backup {
+		// An explicit server would skip the failover rules below.
+		routes = append(routes, object{"inbound": "health", "action": "resolve", "strategy": strategy})
+	} else if p.Kind == "WireGuard" || v4only {
 		// Resolve the health check inside the tunnel, using the same family as clients.
 		routes = append(routes, object{"inbound": "health", "action": "resolve", "server": "inside", "strategy": strategy})
 	}
@@ -102,10 +123,10 @@ func Build(req Request, probe Probe) ([]byte, error) {
 		// Only exception names get synthetic addresses. This keeps other names on
 		// the same CDN IP private and works for apps without a visible TLS hostname.
 		fake := object{"type": "fakeip", "tag": "names", "inet4_range": fake4, "inet6_range": fake6}
-		dns["servers"] = []object{bootstrap, protected, fake}
+		servers = append(servers, fake)
 		dnsRules = append(dnsRules,
 			object{"inbound": "device", "domain_suffix": domains, "query_type": []string{"A", "AAAA"}, "action": "route", "server": "names", "rewrite_ttl": 1},
-			object{"domain_suffix": domains, "action": "route", "server": "outside"},
+			object{"inbound": "device", "domain_suffix": domains, "action": "route", "server": "outside"},
 		)
 		routes = append(routes, object{"domain_suffix": domains, "action": "route", "outbound": "direct"})
 	}
@@ -126,6 +147,17 @@ func Build(req Request, probe Probe) ([]byte, error) {
 	if p.v4only && req.AllowIPv6 {
 		routes = append(routes, object{"ip_version": 6, "action": "reject", "no_drop": true})
 	}
+	if backup {
+		// A valid negative answer is final. Only retry on a transport
+		// failure or a resolver error such as SERVFAIL.
+		dnsRules = append(dnsRules,
+			object{"action": "evaluate", "server": "inside", "timeout": "3s"},
+			object{"match_response": true, "response_rcode": "NOERROR", "action": "respond"},
+			object{"match_response": true, "response_rcode": "NXDOMAIN", "action": "respond"},
+			object{"action": "route", "server": "inside-backup", "timeout": "4s"},
+		)
+	}
+	dns["servers"] = servers
 	if len(dnsRules) > 0 {
 		dns["rules"] = dnsRules
 	}

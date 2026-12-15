@@ -16,15 +16,22 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"golang.org/x/net/dns/dnsmessage"
 	"golang.org/x/net/proxy"
 )
 
 // Exercise the real core on loopback. Two different HTTP servers
 // identify which outbound handled the request. No TUN, system DNS or real VPN.
 func TestLoopback(t *testing.T) {
+	t.Run("macOS", func(t *testing.T) { testLoopback(t, false) })
+	t.Run("WindowsDNSFailover", func(t *testing.T) { testLoopback(t, true) })
+}
+
+func testLoopback(t *testing.T, windows bool) {
 	bin := os.Getenv("ROUTEVPN_CORE")
 	if bin == "" {
 		t.Skip("set ROUTEVPN_CORE")
@@ -78,7 +85,7 @@ func TestLoopback(t *testing.T) {
 		"outbounds": []object{{"type": "direct", "tag": "local"}},
 	}, &log1)
 	link := fmt.Sprintf("vless://%s@127.0.0.1:%d?security=tls&sni=example.com", uid, service)
-	cfg, e := Build(Request{Profile: link, Rules: []string{"bypass.test", "*.direct.test", "203.0.113.0/24"}}, Probe{health, "localtest"})
+	cfg, e := build(Request{Profile: link, Rules: []string{"bypass.test", "*.direct.test", "203.0.113.0/24"}}, Probe{health, "localtest"}, windows)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -107,7 +114,18 @@ func TestLoopback(t *testing.T) {
 	c["route"].(object)["rules"] = routes
 	c["outbounds"].([]any)[0].(object)["tls"].(object)["certificate"] = cert
 	c["dns"].(object)["servers"].([]any)[0] = object{"type": "hosts", "tag": "outside", "predefined": object{"bypass.test": "127.0.0.1", "a.bypass.test": "127.0.0.1", "a.direct.test": "127.0.0.1"}}
-	c["dns"].(object)["servers"].([]any)[1] = object{"type": "hosts", "tag": "inside", "predefined": object{"bypass.test": "192.0.2.1", "unlisted.test": []string{"192.0.2.10", "2001:db8::10"}}}
+	servers := c["dns"].(object)["servers"].([]any)
+	answers := object{"bypass.test": "192.0.2.1", "unlisted.test": []string{"192.0.2.10", "2001:db8::10"}, "missing.test": "192.0.2.20", "timeout.test": "192.0.2.30"}
+	var queries atomic.Int32
+	if windows {
+		if servers[1].(object)["detour"] != "vpn" || servers[2].(object)["detour"] != "vpn" {
+			t.Fatal("both resolvers must use the tunnel")
+		}
+		servers[1] = object{"type": "udp", "tag": "inside", "server": "127.0.0.1", "server_port": brokenResolver(t, &queries)}
+		servers[2] = object{"type": "hosts", "tag": "inside-backup", "predefined": answers}
+	} else {
+		servers[1] = object{"type": "hosts", "tag": "inside", "predefined": answers}
+	}
 	start(c, &log2)
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
@@ -170,6 +188,21 @@ func TestLoopback(t *testing.T) {
 	if err != nil || len(ips) == 0 || !strings.HasPrefix(ips[0].String(), "198.18.") {
 		t.Fatalf("fake DNS: %v %v", ips, err)
 	}
+	if windows {
+		if queries.Load() == 0 {
+			t.Fatal("health probe skipped protected DNS for a bypass domain")
+		}
+		ips, err := lookup.LookupIP(ctx, "ip4", "unlisted.test.")
+		if err != nil || len(ips) != 1 || ips[0].String() != "192.0.2.10" {
+			t.Fatalf("DNS fallback: %v %v", ips, err)
+		}
+		if ips, err := lookup.LookupIP(ctx, "ip4", "missing.test."); err == nil || len(ips) != 0 {
+			t.Fatal("replaced a valid negative answer with a backup result")
+		}
+		if ips, err := lookup.LookupIP(ctx, "ip4", "timeout.test."); err != nil || len(ips) != 1 || ips[0].String() != "192.0.2.30" {
+			t.Fatalf("no fallback after a DNS timeout: %v %v", ips, err)
+		}
+	}
 	for _, test := range []struct{ address, want string }{
 		{ips[0].String() + ":22", "direct"}, {"203.0.113.5:22", "direct"}, {"a.direct.test:2222", "direct"},
 		{"192.0.2.10:22", "tunnel"}, {"unlisted.test:2222", "tunnel"},
@@ -196,6 +229,44 @@ func TestLoopback(t *testing.T) {
 		}
 		sshTyping(t, conn, test.address, key)
 	}
+}
+
+// Local DNS fixture. Return SERVFAIL for the health probe and normal traffic,
+// and a valid NXDOMAIN for a name that the backup would otherwise resolve.
+func brokenResolver(t *testing.T, queries *atomic.Int32) int {
+	t.Helper()
+	conn, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, addr, err := conn.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			var m dnsmessage.Message
+			if m.Unpack(buf[:n]) != nil || len(m.Questions) != 1 {
+				continue
+			}
+			m.Response, m.RecursionAvailable = true, true
+			m.RCode = dnsmessage.RCodeServerFailure
+			switch m.Questions[0].Name.String() {
+			case "timeout.test.":
+				continue
+			case "missing.test.":
+				m.RCode = dnsmessage.RCodeNameError
+			case "bypass.test.":
+				queries.Add(1)
+			}
+			if data, err := m.Pack(); err == nil {
+				conn.WriteTo(data, addr)
+			}
+		}
+	}()
+	return conn.LocalAddr().(*net.UDPAddr).Port
 }
 
 func encodeKey(t *testing.T, key any) string {

@@ -182,7 +182,7 @@ dialog #pick{margin:10px 0 3px}
 const $=id=>document.getElementById(id);
 const token='__TOKEN__';
 let state,prevProfiles='',prevRules='',fileValue='',hideTimer,inFlight=false;
-const statuses={off:'VPN выключен',authorizing:'Подготовка…',starting:'Подключение…',online:'VPN подключён',conflict:'Проверьте VPN',offline:'Нет ответа',retrying:'Повторный запуск',stopping:'Отключение…'};
+const statuses={off:'VPN выключен',authorizing:'Подготовка…',starting:'Подключение…',online:'VPN подключён',conflict:'Проверьте VPN',offline:'Связь не подтверждена',retrying:'Повторный запуск',stopping:'Отключение…'};
 const details={authorizing:'Проверяем доступ к VPN',starting:'Проверяем связь через VPN',conflict:'Обнаружен конфликт маршрутов',offline:'Проверяем соединение повторно',retrying:'Перезапускаем туннель',stopping:'Завершаем сеанс'};
 async function send(Action,args={}){
  const payload=JSON.stringify({Token:token,Action,...args});

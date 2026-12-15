@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"routevpn/internal/tunnel"
@@ -76,6 +77,21 @@ func TestTextEditor(t *testing.T) {
 func TestNoCommandsWithoutToken(t *testing.T) {
 	if dispatch("{\"Action\":\"state\",\"Token\":\"wrong\"}") != "{}" {
 		t.Fatal("unguarded action")
+	}
+}
+
+func TestConnectionStatus(t *testing.T) {
+	var a App
+	for code := range probeMessages {
+		if !a.connectionStatus(code) || a.Status != "offline" || !strings.HasPrefix(a.Message, "VPN-") || a.Since != 0 {
+			t.Fatal("missing connection diagnostic", code)
+		}
+		if !a.connectionStatus("online") || a.Since == 0 || a.Message != "" {
+			t.Fatal("stale diagnostic after recovery")
+		}
+	}
+	if a.connectionStatus("offline-secret raw output") || a.Status != "online" || a.Message != "" {
+		t.Fatal("accepted an unknown diagnostic")
 	}
 }
 

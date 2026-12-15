@@ -1,0 +1,147 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"testing"
+	"time"
+
+	"routevpn/internal/control"
+	"routevpn/internal/tunnel"
+)
+
+// Opt in only on an ephemeral Windows runner. Route just TEST-NET-1 and
+// leave system DNS alone. All peers and answers are local test fixtures.
+func TestWindowsTUN(t *testing.T) {
+	if os.Getenv("ROUTEVPN_TEST_WINDOWS_TUN") != "yes" || os.Getenv("GITHUB_ACTIONS") != "true" {
+		t.Skip("requires isolated Windows runner")
+	}
+	core := os.Getenv("ROUTEVPN_CORE")
+	if control.VerifyCore(core) != nil || !prepare() {
+		t.Fatal("need a verified Windows core and elevated test process")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	site := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer site.Close()
+	key, err := x509.MarshalPKCS8PrivateKey(site.TLS.Certificates[0].PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: site.Certificate().Raw}))
+	keyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}))
+	roots := x509.NewCertPool()
+	roots.AddCert(site.Certificate())
+	trust := &tls.Config{RootCAs: roots, ServerName: "example.com"}
+	probe, err := newProbe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer, err := newProbe()
+	if err != nil || peer.Port == probe.Port {
+		t.Fatal("cannot reserve local VLESS test port")
+	}
+	const uuid = "00112233-4455-4677-8899-aabbccddeeff"
+	link := fmt.Sprintf("vless://%s@127.0.0.1:%d?security=tls&sni=example.com", uuid, peer.Port)
+	config, err := tunnel.Build(tunnel.Request{Profile: link}, probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type object = map[string]any
+	var cfg object
+	if err = json.Unmarshal(config, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	ins := cfg["inbounds"].([]any)
+	tun := ins[0].(object)
+	tun["route_address"] = []string{"192.0.2.0/24"}
+	tun["dns_mode"] = "disabled"
+	cfg["inbounds"] = append(ins, object{"type": "vless", "tag": "peer", "listen": "127.0.0.1", "listen_port": peer.Port,
+		"users": []object{{"uuid": uuid}}, "tls": object{"enabled": true, "certificate": certPEM, "key": keyPEM}})
+	cfg["outbounds"].([]any)[0].(object)["tls"].(object)["certificate"] = certPEM
+	route := cfg["route"].(object)
+	route["rules"] = append([]any{object{"inbound": "peer", "action": "route", "outbound": "direct",
+		"override_address": "127.0.0.1", "override_port": site.Listener.Addr().(*net.TCPAddr).Port}}, route["rules"].([]any)...)
+	for _, server := range cfg["dns"].(object)["servers"].([]any) {
+		s := server.(object)
+		tag := s["tag"]
+		clear(s)
+		s["tag"], s["type"] = tag, "hosts"
+		s["predefined"] = object{"cp.cloudflare.com": "192.0.2.10", "www.gstatic.com": "192.0.2.11", "device.test": "192.0.2.12"}
+	}
+	config, err = json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(ctx, core, "run", "-c", "stdin", "--disable-color")
+	cmd.Stdin = bytes.NewReader(config)
+	var log bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &log, &log
+	setGroup(cmd)
+	if err = cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exit := make(chan struct{})
+	go func() { cmd.Wait(); close(exit) }()
+	defer func() {
+		signalStop(cmd)
+		select {
+		case <-exit:
+		case <-time.After(4 * time.Second):
+			cmd.Process.Kill()
+			<-exit
+		}
+		if t.Failed() {
+			t.Log(log.String())
+		}
+	}()
+	// Ensure the OS chose the new adapter before sending any test traffic.
+	for {
+		c, err := net.Dial("udp4", "192.0.2.12:443")
+		if err == nil {
+			ip := c.LocalAddr().(*net.UDPAddr).IP.String()
+			c.Close()
+			if ip == "172.29.231.1" {
+				break
+			}
+		}
+		select {
+		case <-exit:
+			t.Fatal("core exited while creating the adapter")
+		case <-ctx.Done():
+			t.Fatal("Windows did not select TUN")
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	t.Log("Windows selected the TUN for TEST-NET-1")
+	health := probeClient(probe)
+	health.Transport.(*http.Transport).TLSClientConfig = trust
+	if code := checkVPN(ctx, health); code != "online" {
+		t.Fatal("failed VPN-only health check", code)
+	}
+	t.Log("VPN health check succeeded through local VLESS")
+	resolver := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, "192.0.2.53:53")
+	}}
+	ips, err := resolver.LookupIP(ctx, "ip4", "device.test.")
+	if err != nil || len(ips) != 1 || ips[0].String() != "192.0.2.12" {
+		t.Fatalf("DNS via TUN: %v %v", ips, err)
+	}
+	device := &http.Client{Transport: &http.Transport{TLSClientConfig: trust, DisableKeepAlives: true}}
+	if status, err := probeHTTP(ctx, device, http.MethodGet, "https://192.0.2.12/", 6*time.Second); err != nil || status != http.StatusNoContent {
+		t.Fatalf("HTTPS via TUN: %d %v", status, err)
+	}
+	t.Log("Windows DNS and HTTPS passed through TUN with a local VLESS peer")
+}

@@ -325,6 +325,7 @@ func (a *App) action(q request) error {
 		}
 		a.Pending = false
 		a.Status = "starting"
+		a.Message = ""
 		a.Since = 0
 		return nil
 	case "account":
@@ -389,6 +390,7 @@ func (a *App) disconnect() {
 		a.cancelCheck()
 	}
 	a.Status = "stopping"
+	a.Message = ""
 	s.cancel()
 	if s.conn != nil {
 		s.conn.SetDeadline(time.Now().Add(7 * time.Second))
@@ -472,16 +474,8 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 	for sc.Scan() {
 		code := sc.Text()
 		a.Lock()
-		if !s.stopping {
+		if !s.stopping && !a.connectionStatus(code) {
 			switch code {
-			case "online":
-				if a.Since == 0 {
-					a.Since = time.Now().Unix()
-				}
-				a.Status = code
-			case "starting", "retrying", "offline", "conflict":
-				a.Status = code
-				a.Since = 0
 			case "other":
 				message = "Обнаружен другой VPN. Отключите его и попробуйте снова."
 			case "damaged":
@@ -494,4 +488,36 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 		}
 		a.Unlock()
 	}
+}
+
+var probeMessages = map[string]string{
+	"offline-local":      "VPN-01 · Сетевой модуль ещё не отвечает на этом компьютере. Если ошибка повторяется, перезапустите RouteVPN.",
+	"offline-timeout":    "VPN-02 · Истекло время ожидания ответа через VPN. Попробуйте другой сервер или сеть.",
+	"offline-closed":     "VPN-03 · Не удалось получить ответ через VPN. Проверьте профиль или выберите другой сервер.",
+	"offline-cert":       "VPN-04 · Не удалось проверить сертификат контрольного сайта. Проверьте дату и время на компьютере.",
+	"offline-names":      "VPN-05 · Через VPN есть ответ по IP, но оба контрольных сайта недоступны по имени. Возможна проблема с DNS.",
+	"offline-http":       "VPN-06 · Контрольный сайт ответил иначе, чем ожидалось. Соединение через VPN пока не подтверждено.",
+	"offline-reality":    "VPN-07 · Проверка REALITY не прошла. Проверьте время на компьютере и актуальность ссылки VLESS.",
+	"offline-forwarding": "VPN-08 · Ядро обнаружило пересылку IPv4 в Windows. Проверьте, включены ли мобильный хот-спот или общий доступ к интернету.",
+}
+
+// Only display locally defined messages. Clear the diagnostic on recovery,
+// and keep the original start time when a successful check is repeated.
+func (a *App) connectionStatus(code string) bool {
+	message, known := probeMessages[code]
+	if known {
+		code = "offline"
+	}
+	switch code {
+	case "online":
+		if a.Since == 0 {
+			a.Since = time.Now().Unix()
+		}
+	case "starting", "retrying", "offline", "conflict":
+		a.Since = 0
+	default:
+		return false
+	}
+	a.Status, a.Message = code, message
+	return true
 }

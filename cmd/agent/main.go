@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"time"
@@ -110,6 +108,8 @@ func serve(c net.Conn, core string) {
 		}
 		cmd := exec.Command(core, "run", "-c", "stdin", "--disable-color")
 		cmd.Stdin = bytes.NewReader(cfg)
+		signals := &coreSignals{}
+		cmd.Stdout, cmd.Stderr = signals, signals
 		setGroup(cmd)
 		if cmd.Start() != nil {
 			status("failed")
@@ -119,7 +119,7 @@ func serve(c net.Conn, core string) {
 		go func() { cmd.Wait(); close(exit) }()
 		ctx, stopProbe := context.WithCancel(context.Background())
 		results := make(chan string)
-		go monitor(ctx, probe, results)
+		go monitor(ctx, probe, signals, results)
 		apply := false
 		crashed := false
 	loop:
@@ -188,12 +188,8 @@ func newProbe() (tunnel.Probe, error) {
 	return tunnel.Probe{Port: listener.Addr().(*net.TCPAddr).Port, Password: control.Token()}, nil
 }
 
-func monitor(ctx context.Context, probe tunnel.Probe, results chan<- string) {
-	// This private SOCKS inbound has an explicit VPN-only route, even if the user
-	// added the connectivity test domain to their direct list.
-	proxy := &url.URL{Scheme: "socks5", Host: fmt.Sprintf("127.0.0.1:%d", probe.Port), User: url.UserPassword("probe", probe.Password)}
-	transport := &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}
-	client := &http.Client{Transport: transport, Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+func monitor(ctx context.Context, probe tunnel.Probe, signals *coreSignals, results chan<- string) {
+	client := probeClient(probe)
 	delay := 900 * time.Millisecond
 	for {
 		select {
@@ -201,26 +197,9 @@ func monitor(ctx context.Context, probe tunnel.Probe, results chan<- string) {
 			return
 		case <-time.After(delay):
 		}
-		success := false
-		for _, target := range []string{"https://cp.cloudflare.com/generate_204", "https://www.gstatic.com/generate_204"} {
-			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-			response, e := client.Do(req)
-			if e != nil {
-				continue
-			}
-			io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
-			response.Body.Close()
-			if response.StatusCode == 204 {
-				success = true
-				break
-			}
-		}
-		code := "offline"
-		if success {
-			code = "online"
-			if !tunnel.SampleRoutes() {
-				code = "conflict"
-			}
+		code := signals.explain(checkVPN(ctx, client))
+		if code == "online" && !tunnel.SampleRoutes() {
+			code = "conflict"
 		}
 		select {
 		case results <- code:

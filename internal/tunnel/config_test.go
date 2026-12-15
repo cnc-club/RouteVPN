@@ -33,11 +33,16 @@ func TestInvalidProfiles(t *testing.T) {
 	}
 }
 func TestCore(t *testing.T) {
+	t.Run("macOS", func(t *testing.T) { testCore(t, false) })
+	t.Run("Windows", func(t *testing.T) { testCore(t, true) })
+}
+
+func testCore(t *testing.T, windows bool) {
 	bin := os.Getenv("ROUTEVPN_CORE")
 	for _, input := range []string{Link, WG, strings.Replace(WG, "198.51.100.1", "wg.example.net", 1), strings.Replace(strings.Replace(WG, "10.24.3.1/32", "10.24.3.1/32,fd00:234::1/128", 1), "0.0.0.0/0", "0.0.0.0/0, ::/0", 1), "vless://00112233-4455-4677-8899-aabbccddeeff@example.org:443?security=tls&type=ws&path=%2Fproxy"} {
 		for _, rules := range [][]string{nil, {"example.org", "*.test", "192.0.2.11", "2001:db8::/48"}} {
 			for _, allow := range []bool{false, true} {
-				cfg, e := Build(Request{Profile: input, Rules: rules, AllowIPv6: allow}, Probe{39232, "test-only"})
+				cfg, e := build(Request{Profile: input, Rules: rules, AllowIPv6: allow}, Probe{39232, "test-only"}, windows)
 				if e != nil {
 					t.Fatal(e)
 				}

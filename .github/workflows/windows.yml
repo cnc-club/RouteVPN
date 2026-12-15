@@ -1,0 +1,47 @@
+name: Windows VPN tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify Windows core
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'core.zip'
+          Invoke-WebRequest 'https://github.com/SagerNet/sing-box/releases/download/v1.14.9/sing-box-1.14.9-windows-amd64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '51fe912f6b357aca1863a747e9e521603c922fdc1557eecbef5f1271186c76f1') {
+            throw 'Unexpected core archive'
+          }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          $core = Join-Path $env:RUNNER_TEMP 'sing-box-1.14.9-windows-amd64/sing-box.exe'
+          "ROUTEVPN_CORE=$core" >> $env:GITHUB_ENV
+          & $core version
+      - name: Windows build and local protocol tests
+        run: |
+          go mod verify
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go build -trimpath ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 -v ./...
+      - name: Test Windows TUN with local VLESS and HTTPS
+        env:
+          ROUTEVPN_TEST_WINDOWS_TUN: 'yes'
+        run: go test -count=1 -timeout 60s -run '^TestWindowsTUN$' -v ./cmd/agent
