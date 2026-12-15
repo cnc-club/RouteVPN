@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"runtime"
 	"testing"
 	"time"
 
@@ -23,13 +24,26 @@ import (
 // Opt in only on an ephemeral Windows runner. Route just TEST-NET-1 and
 // leave system DNS alone. All peers and answers are local test fixtures.
 func TestWindowsTUN(t *testing.T) {
-	if os.Getenv("ROUTEVPN_TEST_WINDOWS_TUN") != "yes" || os.Getenv("GITHUB_ACTIONS") != "true" {
+	if runtime.GOOS != "windows" || os.Getenv("ROUTEVPN_TEST_WINDOWS_TUN") != "yes" || os.Getenv("GITHUB_ACTIONS") != "true" {
 		t.Skip("requires isolated Windows runner")
 	}
 	core := os.Getenv("ROUTEVPN_CORE")
 	if control.VerifyCore(core) != nil || !prepare() {
 		t.Fatal("need a verified Windows core and elevated test process")
 	}
+	testVLESSHealth(t, core, true, false)
+}
+
+func TestVLESSHealth(t *testing.T) {
+	core := os.Getenv("ROUTEVPN_CORE")
+	if core == "" {
+		t.Skip("set ROUTEVPN_CORE")
+	}
+	t.Run("Online", func(t *testing.T) { testVLESSHealth(t, core, false, false) })
+	t.Run("NamesUnavailable", func(t *testing.T) { testVLESSHealth(t, core, false, true) })
+}
+
+func testVLESSHealth(t *testing.T, core string, native, brokenDNS bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	site := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -65,9 +79,14 @@ func TestWindowsTUN(t *testing.T) {
 		t.Fatal(err)
 	}
 	ins := cfg["inbounds"].([]any)
-	tun := ins[0].(object)
-	tun["route_address"] = []string{"192.0.2.0/24"}
-	tun["dns_mode"] = "disabled"
+	if native {
+		tun := ins[0].(object)
+		tun["route_address"] = []string{"192.0.2.0/24"}
+		tun["dns_mode"] = "disabled"
+	} else {
+		ins = ins[1:]
+		cfg["route"].(object)["auto_detect_interface"] = false
+	}
 	cfg["inbounds"] = append(ins, object{"type": "vless", "tag": "peer", "listen": "127.0.0.1", "listen_port": peer.Port,
 		"users": []object{{"uuid": uuid}}, "tls": object{"enabled": true, "certificate": certPEM, "key": keyPEM}})
 	cfg["outbounds"].([]any)[0].(object)["tls"].(object)["certificate"] = certPEM
@@ -79,7 +98,11 @@ func TestWindowsTUN(t *testing.T) {
 		tag := s["tag"]
 		clear(s)
 		s["tag"], s["type"] = tag, "hosts"
-		s["predefined"] = object{"cp.cloudflare.com": "192.0.2.10", "www.gstatic.com": "192.0.2.11", "device.test": "192.0.2.12"}
+		if brokenDNS {
+			s["predefined"] = object{"cp.cloudflare.com": "2001:db8::10", "www.gstatic.com": "2001:db8::11"}
+		} else {
+			s["predefined"] = object{"cp.cloudflare.com": "192.0.2.10", "www.gstatic.com": "192.0.2.11", "device.test": "192.0.2.12"}
+		}
 	}
 	config, err = json.Marshal(cfg)
 	if err != nil {
@@ -107,7 +130,35 @@ func TestWindowsTUN(t *testing.T) {
 			t.Log(log.String())
 		}
 	}()
-	// Ensure the OS chose the new adapter before sending any test traffic.
+	// Wait for the authenticated listener before running production probes.
+	for {
+		c, err := net.DialTimeout("tcp4", fmt.Sprintf("127.0.0.1:%d", probe.Port), 200*time.Millisecond)
+		if err == nil {
+			c.Close()
+			break
+		}
+		select {
+		case <-exit:
+			t.Fatal("core exited before probe")
+		case <-ctx.Done():
+			t.Fatal("core readiness timeout")
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	health := probeClient(probe)
+	health.Transport.(*http.Transport).TLSClientConfig = trust
+	want := "online"
+	if brokenDNS {
+		want = "offline-names"
+	}
+	if code := checkVPN(ctx, health); code != want {
+		t.Fatalf("VPN-only health check returned %s, want %s", code, want)
+	}
+	t.Log("VPN-only health check through local VLESS:", want)
+	if !native {
+		return
+	}
+	// Confirm Windows selected TUN before sending DNS and HTTPS traffic.
 	for {
 		c, err := net.Dial("udp4", "192.0.2.12:443")
 		if err == nil {
@@ -126,12 +177,6 @@ func TestWindowsTUN(t *testing.T) {
 		}
 	}
 	t.Log("Windows selected the TUN for TEST-NET-1")
-	health := probeClient(probe)
-	health.Transport.(*http.Transport).TLSClientConfig = trust
-	if code := checkVPN(ctx, health); code != "online" {
-		t.Fatal("failed VPN-only health check", code)
-	}
-	t.Log("VPN health check succeeded through local VLESS")
 	resolver := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, "192.0.2.53:53")
 	}}
