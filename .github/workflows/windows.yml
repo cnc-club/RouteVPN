@@ -41,6 +41,22 @@ jobs:
           go build -trimpath ./...
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go test -count=1 -v ./...
+      - name: Test on-demand service installation, handshake, upgrade and removal
+        env:
+          ROUTEVPN_TEST_WINDOWS_SERVICE: 'yes'
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'service test'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item $env:ROUTEVPN_CORE $dir
+          Copy-Item (Join-Path (Split-Path $env:ROUTEVPN_CORE) 'libcronet.dll') $dir
+          $worker = Join-Path $dir 'route-agent.exe'
+          $client = Join-Path $dir 'RouteVPN.exe'
+          go build -trimpath -o $worker ./cmd/agent
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $sha = (Get-FileHash $worker -Algorithm SHA256).Hash.ToLowerInvariant()
+          go test -c -trimpath -ldflags "-X routevpn/internal/control.AgentSHA=$sha" -o $client ./internal/control
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $client -test.v -test.timeout=90s '-test.run=^TestWindowsService$'
       - name: Test Windows TUN with local VLESS and HTTPS
         env:
           ROUTEVPN_TEST_WINDOWS_TUN: 'yes'

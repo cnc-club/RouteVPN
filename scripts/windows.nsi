@@ -92,6 +92,16 @@ SectionEnd
 Section "Uninstall"
   !insertmacro CheckClosed
   SetRegView 64
+  IfFileExists "$INSTDIR\RouteVPN.exe" 0 module_removed
+  ClearErrors
+  ExecWait '"$INSTDIR\RouteVPN.exe" --uninstall-windows-service' $1
+  IfErrors module_failed
+  StrCmp $1 0 module_removed
+  module_failed:
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Не удалось удалить сетевую службу. Откройте RouteVPN, отключите VPN и удалите службу через меню «Служба»." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  module_removed:
   ReadRegStr $0 HKCU "${RUN_KEY}" "RouteVPN"
   ${If} $0 == '"$INSTDIR\RouteVPN.exe"'
     DeleteRegValue HKCU "${RUN_KEY}" "RouteVPN"

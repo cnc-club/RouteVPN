@@ -30,16 +30,28 @@ func Sibling(file string) string {
 }
 
 func Verify(file, expected string) error {
-	f, e := os.Open(file)
-	if e != nil {
-		return Damaged
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, e = io.Copy(h, f); e != nil || fmt.Sprintf("%x", h.Sum(nil)) != expected {
+	digest, err := fileHash(file)
+	if err != nil || digest != expected {
 		return Damaged
 	}
 	return nil
+}
+
+func fileHash(file string) (string, error) {
+	f, e := os.Open(file)
+	if e != nil {
+		return "", Damaged
+	}
+	defer f.Close()
+	return readerHash(f)
+}
+
+func readerHash(f io.Reader) (string, error) {
+	h := sha256.New()
+	if _, e := io.Copy(h, f); e != nil {
+		return "", Damaged
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
 // Closing the GUI's connection also tells the worker to tear down the TUN

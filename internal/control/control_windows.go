@@ -26,7 +26,7 @@ func VerifyCore(file string) error {
 }
 
 func Dial(address string) (net.Conn, error) {
-	if !strings.HasPrefix(address, prefix) || len(address) != len(prefix)+48 {
+	if !strings.HasPrefix(address, prefix) || !lowerHex(address[len(prefix):], 48) {
 		return nil, Denied
 	}
 	t := 5 * time.Second
@@ -46,10 +46,30 @@ type shellExecuteInfo struct {
 	Icon, Process           windows.Handle
 }
 
+func elevate(exe, params string) (windows.Handle, error) {
+	info := shellExecuteInfo{Mask: 0x40 | 0x100, Verb: windows.StringToUTF16Ptr("runas"), File: windows.StringToUTF16Ptr(exe), Params: windows.StringToUTF16Ptr(params), Dir: windows.StringToUTF16Ptr(filepath.Dir(exe))}
+	info.Size = uint32(unsafe.Sizeof(info))
+	rc, _, _ := windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteExW").Call(uintptr(unsafe.Pointer(&info)))
+	if rc == 0 || info.Process == 0 {
+		return 0, Denied
+	}
+	return info.Process, nil
+}
+
 func Open(ctx context.Context) (net.Conn, error) {
 	agent := Sibling("route-agent.exe")
 	if Verify(agent, AgentSHA) != nil || VerifyCore(Sibling(CoreName)) != nil {
 		return nil, Damaged
+	}
+	// Fall back to UAC only when the user has not installed the service.
+	// Never silently replace, repair or elevate a mismatched installation.
+	s, owner, err := installedService()
+	if err != nil {
+		return nil, err
+	}
+	if s != nil {
+		defer s.Close()
+		return owner.connectService(ctx, s)
 	}
 	pipe := prefix + Token()
 	l, e := winio.ListenPipe(pipe, &winio.PipeConfig{SecurityDescriptor: "D:P(A;;GA;;;BA)(A;;GA;;;SY)(A;;GA;;;OW)"})
@@ -57,29 +77,22 @@ func Open(ctx context.Context) (net.Conn, error) {
 		return nil, Denied
 	}
 	defer l.Close()
-	info := shellExecuteInfo{Mask: 0x40 | 0x100, Verb: windows.StringToUTF16Ptr("runas"), File: windows.StringToUTF16Ptr(agent), Params: windows.StringToUTF16Ptr(pipe), Dir: windows.StringToUTF16Ptr(filepath.Dir(agent))}
-	info.Size = uint32(unsafe.Sizeof(info))
-	rc, _, _ := windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteExW").Call(uintptr(unsafe.Pointer(&info)))
-	if rc == 0 || info.Process == 0 {
+	process, e := elevate(agent, pipe)
+	if e != nil {
 		return nil, Denied
 	}
-	pid, e := windows.GetProcessId(info.Process)
+	pid, e := windows.GetProcessId(process)
 	if e != nil {
-		windows.CloseHandle(info.Process)
+		windows.CloseHandle(process)
 		return nil, Denied
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, e := windows.WaitForSingleObject(info.Process, windows.INFINITE)
-		windows.CloseHandle(info.Process)
+		_, e := windows.WaitForSingleObject(process, windows.INFINITE)
+		windows.CloseHandle(process)
 		done <- e
 	}()
 	return accept(ctx, l, done, func(c net.Conn) bool {
-		f, ok := c.(interface{ Fd() uintptr })
-		if !ok {
-			return false
-		}
-		var client uint32
-		return windows.GetNamedPipeClientProcessId(windows.Handle(f.Fd()), &client) == nil && client == pid
+		return pipePeer(c, false) == pid && pid != 0
 	})
 }

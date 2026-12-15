@@ -17,6 +17,12 @@ main{max-width:708px;margin:auto;height:100%;padding:10px 22px 21px;display:flex
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header{height:32px;flex:none;padding:0 2px 0 1px}header>div{font-size:20px;font-weight:720;letter-spacing:-.65px;display:flex;align-items:center;gap:8px}
 .logo{width:30px;height:30px;stroke-width:2.2}
+#module{padding:6px 9px;background:#edf3ff;border-radius:8px;white-space:nowrap}
+#module.ready{background:#e2f6ef;color:#107359}
+#module.update,#module.failed,#module.error{background:#fff3dc;color:#86500e}
+#moduleState{font-size:14px;font-weight:600;color:#213f6d}
+#moduleDialog .row.end{flex-wrap:wrap}
+#removeModule{margin-right:auto;color:#b52b3f}
 header label{font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:9px;color:#586981}
 input[role=switch]{height:21px;width:35px;margin:0;cursor:pointer;appearance:none;-webkit-appearance:none;background:#c8d1dd;border-radius:30px;position:relative;transition:background .2s}
 input[role=switch]:checked{background:#2e63d6}input[role=switch]:disabled{cursor:default}input[role=switch]:after{content:"";position:absolute;width:17px;height:17px;border-radius:100%;background:white;top:2px;left:2px;box-shadow:0 1px 3px #0003;transition:transform .2s}input[role=switch]:checked:after{transform:translateX(14px)}
@@ -108,6 +114,7 @@ dialog #pick{margin:10px 0 3px}
 </svg>
 <main>
 <header><div><svg class="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#162f54" stroke="none"/><path d="M8 24v-4a5 5 0 0 1 5-5h5a5 5 0 0 0 5-5V8" stroke="#87f1ce"/><path d="M8 24v-4a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3" stroke="white"/><circle cx="23" cy="8" r="2.7" fill="#87f1ce" stroke="none"/><circle cx="20" cy="23" r="2.6" fill="#fff" stroke="none"/></svg>RouteVPN</div>
+<button id="module" class="link" title="Сетевая служба Windows" hidden>Служба</button>
 <label title="Подключаться при запуске RouteVPN">Автоподключение<input type="checkbox" role="switch" id="auto" disabled></label></header>
 <section class="hero" id="hero">
 <svg class="art" viewBox="0 0 213 170" aria-hidden="true">
@@ -145,6 +152,15 @@ dialog #pick{margin:10px 0 3px}
 <label title="Использовать только IPv4. Запросы к IPv6 не отправляются напрямую."><input type="checkbox" id="ipv4" role="switch" checked>Только IPv4</label>
 <button id="inspect" class="link"><svg><use href="#branch"/></svg><span class="full">Проверить маршрут</span><span class="short">Маршрут</span></button></div>
 </main>
+<dialog id="moduleDialog" aria-labelledby="moduleTitle">
+<h2 id="moduleTitle">Служба Windows</h2>
+<p id="moduleState" role="status"></p>
+<p>Служба позволяет подключаться без повторного запроса UAC. Она работает с системными правами только во время сеанса VPN и принимает запросы этой сборки RouteVPN из вашей учётной записи.</p>
+<p>Установку, обновление или удаление нужно подтвердить в Windows. Профили и исключения сохранятся.</p>
+<p id="moduleBusy" hidden>Сначала отключите VPN и завершите проверку профиля.</p>
+<p id="moduleError" class="red" role="alert" hidden></p>
+<div class="row end"><button class="link" id="removeModule" hidden>Удалить</button><button class="quiet cancel">Закрыть</button><button class="primary" id="installModule" hidden>Установить</button></div>
+</dialog>
 <dialog id="diagnosis"><h2>Проверка маршрута</h2>
 <div id="profileCheck" hidden><p>Проверить VLESS без изменения маршрутов Windows. Для остальных программ VPN останется выключенным.</p>
 <button type="button" class="soft" id="testProfile">Проверить профиль VLESS</button></div>
@@ -197,6 +213,7 @@ async function send(Action,args={}){
 }
 function warn(e){
  const msg=e.message||String(e);
+ if($('moduleDialog').open){$('moduleError').textContent=msg;$('moduleError').hidden=false;return}
  if($('add').open){$('profileError').textContent=msg;$('profileError').hidden=false;return}
  if($('editor').open){
   $('editError').textContent=msg;$('editError').hidden=false;
@@ -216,6 +233,17 @@ function current(){return state.Profiles?.find(p=>p.ID===state.Selected)}
 function duration(){const n=Math.max(0,Math.floor(Date.now()/1000)-state.Since);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,'0')).join(':')}
 function render(){
  const p=current(),off=state.Status==='off',active=state.Status==='online';
+ const mod=state.WindowsModule;
+ $('module').hidden=!mod;
+ $('module').className='link '+(mod||'');
+ if($('moduleDialog').open){
+   $('moduleState').textContent=({absent:'Служба не установлена',ready:'Служба установлена. Подключение без запроса UAC включено.',update:'После смены сборки обновите службу.',failed:'Служба установлена, но проверка не прошла.',error:'Не удалось проверить службу Windows.'})[mod]||'';
+   $('removeModule').hidden=!['ready','update','failed'].includes(mod);
+   $('installModule').hidden=!['absent','update','failed'].includes(mod);
+   $('installModule').textContent=mod==='failed'?'Переустановить':mod==='update'?'Обновить':'Установить';
+   $('moduleBusy').hidden=off&&!state.Monitoring;
+   for(const id of ['installModule','removeModule'])$(id).disabled=!off||state.Monitoring;
+ }
  $('main').disabled=state.Status==='stopping';
  $('hero').className='hero '+(off?'':active?'online':'busy');
  $('status').textContent=statuses[state.Status];
@@ -261,6 +289,17 @@ function render(){
 }
 function showAdd(){$('profileForm').reset();$('profileError').hidden=true;fileValue='';$('pick').querySelector('span').textContent='Выбрать .conf или .txt';$('add').showModal();$('secret').focus()}
 $('main').onclick=run(async()=>{if(!current())showAdd();else await send(state.Status==='off'?'connect':'stop')});
+$('module').onclick=run(async()=>{
+ $('moduleError').hidden=true;
+ await send('moduleStatus');
+ $('moduleDialog').showModal();render();
+});
+for(const action of ['installModule','removeModule'])$(action).onclick=run(async()=>{
+ $('moduleError').hidden=true;
+ $('moduleState').textContent=action==='removeModule'?'Удаляем службу…':'Устанавливаем и проверяем службу…';
+ $('installModule').disabled=$('removeModule').disabled=true;
+ try{await send(action)}finally{render()}
+});
 $('addProfile').onclick=showAdd;
 $('removeProfile').onclick=()=>{$('removal').textContent='Профиль «'+current().Name+'» и его ключ будут удалены с этого компьютера. Список исключений сохранится.';$('remove').showModal()};
 $('confirm').onclick=run(async()=>{$('remove').close();await send('remove',{Value:state.Selected})});

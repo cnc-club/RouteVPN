@@ -46,7 +46,9 @@ func runProfileCheck(ctx context.Context, id string, allowIPv6 bool) string {
 	return profileReport(strings.TrimSpace(string(out)))
 }
 
-func serviceCommand(action string) bool { return false }
+func serviceCommand(action string) bool     { return control.ModuleCommand(action) }
+func windowsModuleState() string            { return control.ModuleState() }
+func changeWindowsModule(remove bool) error { return control.ChangeModule(remove) }
 
 func openAccount() {
 	windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr("https://my.redshieldvpn.com/"), nil, nil, windows.SW_SHOW)

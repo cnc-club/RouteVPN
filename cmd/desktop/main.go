@@ -40,6 +40,7 @@ type State struct {
 	Login           bool
 	Monitoring      bool
 	ProfileTest     bool
+	WindowsModule   string
 	Report          string
 }
 type App struct {
@@ -141,6 +142,7 @@ func main() {
 func (a *App) load(file string) {
 	a.file = file
 	a.ProfileTest = runtime.GOOS == "windows"
+	a.WindowsModule = windowsModuleState()
 	a.Status = "off"
 	b, e := os.ReadFile(file)
 	if os.IsNotExist(e) {
@@ -197,6 +199,33 @@ func (a *App) action(q request) error {
 	switch q.Action {
 	case "state":
 		a.Login = getLogin()
+		return nil
+	case "moduleStatus", "installModule", "removeModule":
+		if runtime.GOOS != "windows" {
+			return control.Denied
+		}
+		if q.Action == "moduleStatus" {
+			if state := windowsModuleState(); state != "ready" || a.WindowsModule != "failed" {
+				a.WindowsModule = state
+			}
+			return nil
+		}
+		if a.session != nil || a.Monitoring {
+			return errors.New("Сначала отключите VPN и завершите проверку профиля.")
+		}
+		remove := q.Action == "removeModule"
+		err := changeWindowsModule(remove)
+		a.WindowsModule = windowsModuleState()
+		if err != nil {
+			if !remove && a.WindowsModule == "ready" {
+				a.WindowsModule = "failed"
+			}
+			return err
+		}
+		if (remove && a.WindowsModule != "absent") || (!remove && a.WindowsModule != "ready") {
+			return errors.New("Проверьте состояние службы RouteVPN и повторите попытку.")
+		}
+		a.Message = ""
 		return nil
 	case "inspect", "ssh", "testProfile":
 		if a.Monitoring {

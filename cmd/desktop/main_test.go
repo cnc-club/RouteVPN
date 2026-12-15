@@ -11,6 +11,20 @@ import (
 	"routevpn/internal/tunnel"
 )
 
+func TestModuleChangesWhileBusy(t *testing.T) {
+	for _, action := range []string{"installModule", "removeModule"} {
+		a := &App{session: &session{}}
+		if err := a.action(request{Action: action}); err == nil {
+			t.Fatal("service change accepted during a VPN session")
+		}
+		a.session = nil
+		a.Monitoring = true
+		if err := a.action(request{Action: action}); err == nil {
+			t.Fatal("service change accepted during a profile check")
+		}
+	}
+}
+
 func TestPersistence(t *testing.T) {
 	var app App
 	file := filepath.Join(t.TempDir(), "settings.json")

@@ -1,4 +1,4 @@
-// On macOS launchd starts a worker on demand. Windows starts it via UAC.
+// On macOS launchd starts a worker on demand. Windows uses SCM or UAC.
 // It runs only the bundled, hash-pinned core and exits when the GUI disconnects.
 package main
 
@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"routevpn/internal/control"
@@ -20,6 +21,10 @@ import (
 
 func main() {
 	if len(os.Args) != 2 {
+		return
+	}
+	if strings.HasPrefix(os.Args[1], "--windows-service=") {
+		runService(os.Args[1])
 		return
 	}
 	if os.Args[1] == "--test-vless" {

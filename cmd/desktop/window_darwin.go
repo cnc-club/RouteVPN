@@ -26,6 +26,8 @@ import (
 )
 
 func runProfileCheck(context.Context, string, bool) string { return "" }
+func windowsModuleState() string                           { return "" }
+func changeWindowsModule(bool) error                       { return control.Denied }
 
 func serviceCommand(action string) bool {
 	switch action {

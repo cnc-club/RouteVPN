@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"time"
 	"unsafe"
@@ -18,6 +20,15 @@ import (
 // the child if Windows terminates the worker before it can send Ctrl+Break.
 func prepare() bool {
 	return windows.GetCurrentProcessToken().IsElevated() && prepareJob()
+}
+
+func runService(arg string) {
+	control.RunWindowsService(arg, prepareJob, func(c net.Conn) {
+		// Session 0 services normally have no console. Give the core a
+		// private console for the same graceful Ctrl+Break shutdown as UAC.
+		windows.NewLazySystemDLL("kernel32.dll").NewProc("AllocConsole").Call()
+		serve(c, control.Sibling(control.CoreName))
+	})
 }
 
 func prepareJob() bool {
@@ -52,6 +63,7 @@ func profileCheckCommand() string {
 	return checkProfile(ctx, core, input.Profile, input.AllowIPv6)
 }
 func setGroup(c *exec.Cmd) {
+	c.Dir = filepath.Dir(c.Path)
 	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP, HideWindow: true}
 }
 func signalStop(c *exec.Cmd) {
