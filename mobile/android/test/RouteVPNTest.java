@@ -1,12 +1,20 @@
 package club.cnc.routevpn;
 
 import android.app.Application;
+import android.app.AlertDialog;
 import android.content.*;
 import android.graphics.*;
 import android.os.*;
 import android.text.*;
 import android.text.style.*;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import java.nio.ByteBuffer;
+import java.util.*;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 import android.widget.*;
 import java.io.*;
 import java.util.concurrent.*;
@@ -16,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.annotation.*;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.shadows.ShadowAlertDialog;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -38,7 +47,7 @@ public class RouteVPNTest {
         app.getApplicationInfo().nativeLibraryDir = System.getProperty("routevpn.tools");
         RouteService.active = RouteService.ready = false;
         RouteService.status = "VPN выключен";
-        FakeStore.settings = new JSONObject().put("Name","Стокгольм · VLESS")
+        FakeStore.settings = new JSONObject().put("Name","Стокгольм")
                 .put("Profile",PROFILE).put("Rules","example.org\nwiki.example.org\n*.example.net\n192.0.2.14\n198.51.100.0/24");
     }
 
@@ -185,6 +194,137 @@ public class RouteVPNTest {
         idle(a);
         assertEquals(plain,FakeStore.settings.getString("Rules"));
         assertTrue(field.isShown());
+    }
+
+    private static void edits(View view,List<EditText> inputs) {
+        if (view instanceof EditText) inputs.add((EditText)view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for (int i=0;i<group.getChildCount();i++) edits(group.getChildAt(i),inputs);
+        }
+    }
+
+    @Test public void profileSelectionSurvivesUpgradeAndRestart() throws Exception {
+        String rules = FakeStore.settings.getString("Rules");
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertEquals(0,a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE);
+        ((Button)ReflectionHelpers.getField(a,"edit")).performClick();
+        LinearLayout rows = ReflectionHelpers.getField(a,"profileRows");
+        assertEquals(1,rows.getChildCount());
+        ((Button)ReflectionHelpers.getField(a,"manual")).performClick();
+        AlertDialog form = ShadowAlertDialog.getLatestAlertDialog();
+        List<EditText> inputs = new ArrayList<>();
+        edits(form.getWindow().getDecorView(),inputs);
+        assertEquals(2,inputs.size());
+        String second = PROFILE.replace("127.0.0.1","127.0.0.2")+"#Stockholm";
+        inputs.get(0).setText("Амстердам");
+        inputs.get(1).setText(second);
+        form.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        idle(a);
+        JSONObject data = FakeStore.settings;
+        assertFalse(data.has("Profile"));
+        assertEquals(2,data.getJSONArray("Profiles").length());
+        assertEquals(PROFILE,data.getJSONArray("Profiles").getJSONObject(0).getString("Profile"));
+        assertEquals(second,Profiles.selected(data).getString("Profile"));
+        assertEquals(rules,data.getString("Rules"));
+        JSONObject cfg = Profiles.connection(data,data.getString("Selected"));
+        assertEquals(second,cfg.getString("Profile"));
+        assertFalse(cfg.has("Profiles"));
+        MainActivity b = Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertEquals("Амстердам",((TextView)ReflectionHelpers.getField(b,"profile")).getText().toString());
+        Button edit = ReflectionHelpers.getField(b,"edit");
+        edit.performClick();
+        draw(b,"android-profiles");
+        rows = ReflectionHelpers.getField(b,"profileRows");
+        rows.getChildAt(0).performClick();
+        idle(b);
+        assertEquals(PROFILE,Profiles.selected(FakeStore.settings).getString("Profile"));
+        RouteService.active = RouteService.ready = true;
+        edit.performClick();
+        rows.getChildAt(2).performClick();
+        idle(b);
+        assertEquals(PROFILE,Profiles.selected(FakeStore.settings).getString("Profile"));
+        assertNull(shadowOf(app).getNextStartedService());
+    }
+
+    @Test public void editingAndRemovalUseIDsAndProtectRules() throws Exception {
+        JSONObject data = Profiles.open(FakeStore.settings);
+        String rules = data.getString("Rules");
+        String id = data.getString("Selected");
+        String other = Profiles.put(data,null,Profiles.selected(data).getString("Name"),PROFILE+"#other",false);
+        assertEquals(id,data.getString("Selected"));
+        Profiles.put(data,other,"Новое имя",PROFILE+"#changed",false);
+        assertEquals(PROFILE,Profiles.selected(data).getString("Profile"));
+        Profiles.remove(data,id);
+        assertEquals("Новое имя",Profiles.selected(data).getString("Name"));
+        Profiles.remove(data,other);
+        assertNull(Profiles.selected(data));
+        assertEquals(rules,data.getString("Rules"));
+        assertThrows(org.json.JSONException.class,() -> Profiles.select(data,id));
+        assertThrows(org.json.JSONException.class,() -> Profiles.open(new JSONObject().put("Profiles","broken")));
+    }
+
+    @Test public void QRPreviewMasksKeysAndRequiresConfirmation() throws Exception {
+        String value = PROFILE+"#%D0%A2%D0%B5%D1%81%D1%82";
+        BitMatrix qr = new QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,420,420);
+        int stride=448;
+        ByteBuffer frame = ByteBuffer.allocate(420*stride);
+        for (int row=0;row<420;row++)
+            for (int x=0;x<420;x++) frame.put(row*stride+x,(byte)(qr.get(row,419-x)?0:255));
+        String scanned = QRScanner.decode(frame,420,420,stride);
+        assertEquals(value,scanned);
+        assertTrue(QRScanner.supported(scanned));
+        frame.rewind();
+        for (int i=0;i<frame.capacity();i++) frame.put(i,(byte)~frame.get(i));
+        assertEquals(value,QRScanner.decode(frame,420,420,stride));
+        assertTrue(QRScanner.supported("[Interface]\nPrivateKey=test\n[Peer]\nPublicKey=test"));
+        assertFalse(QRScanner.supported("https://example.org/subscription"));
+        assertNull(QRScanner.decode(ByteBuffer.allocate(12),420,420,stride));
+        assertEquals("Тест",Profiles.suggestion(scanned));
+        org.robolectric.android.controller.ActivityController<MainActivity> c =
+                Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a = c.get();
+        ReflectionHelpers.callInstanceMethod(a,"editProfile",
+                ReflectionHelpers.ClassParameter.from(String.class,null),
+                ReflectionHelpers.ClassParameter.from(String.class,scanned));
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+        List<EditText> fields = new ArrayList<>();
+        edits(dialog.getWindow().getDecorView(),fields);
+        assertEquals("Тест",fields.get(0).getText().toString());
+        assertNotNull(fields.get(1).getTransformationMethod());
+        CheckBox reveal = ReflectionHelpers.getField(a,"reveal");
+        reveal.setChecked(true);
+        assertNull(fields.get(1).getTransformationMethod());
+        c.pause();
+        assertFalse(reveal.isChecked());
+        assertNotNull(fields.get(1).getTransformationMethod());
+        c.resume();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        idle(a);
+        assertEquals(PROFILE,FakeStore.settings.getString("Profile"));
+        assertNull(shadowOf(app).getNextStartedService());
+    }
+
+    @Test public void addingWireGuardFromQRWhileConnectedKeepsSelectedProfile() throws Exception {
+        String key = android.util.Base64.encodeToString(new byte[32],android.util.Base64.NO_WRAP);
+        String raw = "[Interface]\nAddress = 10.24.3.1/32\nPrivateKey = "+key+
+                "\n[Peer]\nPublicKey = "+key+"\nEndpoint = 198.51.100.1:55555\nAllowedIPs = 0.0.0.0/0";
+        assertTrue(QRScanner.supported(raw));
+        RouteService.active = RouteService.ready = true;
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        ((Button)ReflectionHelpers.getField(a,"edit")).performClick();
+        ReflectionHelpers.callInstanceMethod(a,"editProfile",
+                ReflectionHelpers.ClassParameter.from(String.class,null),
+                ReflectionHelpers.ClassParameter.from(String.class,raw));
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        idle(a);
+        assertFalse(dialog.isShowing());
+        JSONObject library = FakeStore.settings;
+        assertEquals(2,library.getJSONArray("Profiles").length());
+        assertEquals(raw,library.getJSONArray("Profiles").getJSONObject(1).getString("Profile"));
+        assertEquals(PROFILE,Profiles.selected(library).getString("Profile"));
+        assertNull(shadowOf(app).getNextStartedService());
     }
 
     private static void draw(MainActivity activity,String file) throws Exception {

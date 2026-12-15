@@ -3,6 +3,7 @@ package club.cnc.routevpn;
 import android.app.*;
 import android.content.*;
 import android.content.res.ColorStateList;
+import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.net.VpnService;
@@ -16,6 +17,7 @@ import android.view.inputmethod.*;
 import android.widget.*;
 import java.util.*;
 import java.util.function.Consumer;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
@@ -24,7 +26,14 @@ public final class MainActivity extends Activity {
     private static final int FILL=-1, AUTO=-2, PAGE_SIZE=30;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private JSONObject settings;
-    private ScrollView home;
+    private static final int REQUEST_CAMERA=2;
+    private ScrollView home, profiles;
+    private LinearLayout profileRows;
+    private TextView profileHint;
+    private Button manual, scan;
+    private CheckBox reveal;
+    private AlertDialog profileEditor;
+    private QRScanner scanner;
     private LinearLayout editor, list;
     private TextView status, profile, note, count;
     private Button connect, edit, add, asText, save, copy, cancel;
@@ -101,7 +110,6 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setStatusBarColor(BASE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         FrameLayout root = new FrameLayout(this);
@@ -113,9 +121,10 @@ public final class MainActivity extends Activity {
         });
         dashboard(root);
         textEditor(root);
+        profilePanel(root);
         setContentView(root);
         try {
-            settings = Store.read(this);
+            settings = Profiles.open(Store.read(this));
             loaded = true;
             showList();
         } catch (Exception e) { error("Не удалось открыть защищённые настройки."); }
@@ -140,7 +149,7 @@ public final class MainActivity extends Activity {
         title.addView(ipv4,size(AUTO,48,0));
         ipv4.setOnClickListener(v -> {
             boolean allow = !ipv4.isChecked();
-            store(next -> next.put("AllowIPv6",allow),false,null,false);
+            store(next -> next.put("AllowIPv6",allow),null,false);
         });
 
         LinearLayout hero = card(page,NAVY);
@@ -155,8 +164,11 @@ public final class MainActivity extends Activity {
         profile.setSingleLine(true);
         profile.setEllipsize(TextUtils.TruncateAt.END);
         profile.setLayoutParams(size(FILL,AUTO,0));
-        edit = button(top,"Изменить",0xff28466b,WHITE,v -> editProfile());
-        edit.setContentDescription("Редактировать профиль");
+        edit = button(top,"Профили",0xff28466b,WHITE,v -> {
+            if (Profiles.selected(settings)==null) scanQR();
+            else openProfiles();
+        });
+        info.setOnClickListener(v -> openProfiles());
         connect = button(hero,"Подключить",GREEN,NAVY,v -> toggle());
         connect.setTextSize(17);
         note = text(page,"",14,0xff9b4a27);
@@ -287,6 +299,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if (editor.getVisibility() == View.VISIBLE) closeEditor();
+        else if (profiles.getVisibility()==View.VISIBLE) closeProfiles();
         else super.onBackPressed();
     }
 
@@ -351,7 +364,7 @@ public final class MainActivity extends Activity {
                     throw new IllegalArgumentException("В списке допускается до 2 000 адресов и до 512 КБ.");
             }
             next.put("Rules",value);
-        },false,() -> {
+        },() -> {
             if (added) {
                 address.setText("");
                 hideKeyboard();
@@ -377,13 +390,17 @@ public final class MainActivity extends Activity {
     }
     private void render() {
         boolean on = RouteService.active;
-        boolean exists = loaded && !settings.optString("Profile").isEmpty();
+        JSONObject selected = loaded ? Profiles.selected(settings) : null;
+        boolean exists = selected!=null;
         status.setText(RouteService.status);
-        profile.setText(exists ? settings.optString("Name","Мой профиль") : "VLESS или WireGuard");
+        profile.setText(exists ? selected.optString("Name","Мой профиль") : "VLESS или WireGuard");
         connect.setText(on ? "Отключить" : exists ? "Подключить" : "Добавить профиль");
         enabled(connect,on || loaded && !busy);
-        edit.setVisibility(exists ? View.VISIBLE : View.GONE);
-        enabled(edit,!on && loaded && !busy);
+        edit.setText(exists ? "Профили" : "QR-код");
+        enabled(edit,loaded && !busy);
+        enabled(scan,loaded && !busy);
+        enabled(manual,loaded && !busy);
+        if (loaded && profiles.getVisibility()==View.VISIBLE && profilePanelActive!=on) refreshProfiles();
         if (loaded && !busy) ipv4.setChecked(!settings.optBoolean("AllowIPv6"));
         enabled(ipv4,!on && loaded && !busy);
         enabled(asText,canChange());
@@ -396,7 +413,20 @@ public final class MainActivity extends Activity {
         public void run() { render(); timer.postDelayed(this,400); }
     };
     @Override protected void onResume() { super.onResume(); refresh.run(); }
-    @Override protected void onPause() { timer.removeCallbacks(refresh); super.onPause(); }
+    @Override protected void onUserLeaveHint() {
+        if (reveal!=null) reveal.setChecked(false);
+        super.onUserLeaveHint();
+    }
+    @Override protected void onPause() {
+        timer.removeCallbacks(refresh);
+        if (reveal!=null) reveal.setChecked(false);
+        if (scanner!=null) scanner.dismiss();
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        if (profileEditor!=null) profileEditor.dismiss();
+        super.onDestroy();
+    }
 
     private EditText profileField(LinearLayout box,String hint,int lines,int max) {
         EditText v = new EditText(this);
@@ -412,37 +442,178 @@ public final class MainActivity extends Activity {
         box.addView(v,size(FILL,AUTO,8));
         return v;
     }
-    private void editProfile() {
+    private void profilePanel(FrameLayout root) {
+        profiles = new ScrollView(this);
+        profiles.setVisibility(View.GONE);
+        root.addView(profiles);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(16),dp(14),dp(16),dp(24));
+        profiles.addView(page,new ScrollView.LayoutParams(FILL,AUTO));
+        LinearLayout header = row(page);
+        expand(text(header,"Профили",25,NAVY));
+        button(header,"Назад",WHITE,BLUE,v -> closeProfiles());
+        LinearLayout actions = row(page);
+        actions.setPadding(0,dp(16),0,dp(2));
+        manual = button(actions,"+ Вручную",WHITE,BLUE,v -> editProfile(null,""));
+        expand(manual);
+        View gap = new View(this);
+        actions.addView(gap,size(10,1,0));
+        scan = button(actions,"Сканировать QR",BLUE,WHITE,v -> scanQR());
+        scan.setContentDescription("Сканировать QR-код профиля");
+        profileHint = text(page,"",14,GRAY);
+        profileHint.setPadding(dp(6),dp(14),dp(6),0);
+        profileRows = card(page,WHITE);
+    }
+    private void openProfiles() {
+        if (!loaded || busy) return;
+        hideKeyboard();
+        home.setVisibility(View.GONE);
+        profiles.setVisibility(View.VISIBLE);
+        refreshProfiles();
+    }
+    private void closeProfiles() {
+        if (busy) return;
+        profiles.setVisibility(View.GONE);
+        home.setVisibility(View.VISIBLE);
+    }
+    private boolean profilePanelActive;
+    private void refreshProfiles() {
+        profilePanelActive = RouteService.active;
+        profileHint.setText(profilePanelActive
+                ? "Профиль можно добавить сейчас. Для переключения или изменения отключите VPN."
+                : "Нажмите на профиль, чтобы выбрать его. Список «Без VPN» общий для всех профилей.");
+        profileRows.removeAllViews();
+        JSONArray items = settings.optJSONArray("Profiles");
+        if (items.length()==0) text(profileRows,"Добавьте VLESS или WireGuard",16,GRAY);
+        for (int i=0;i<items.length();i++) {
+            JSONObject entry = items.optJSONObject(i);
+            String id = entry.optString("ID");
+            boolean chosen = id.equals(settings.optString("Selected"));
+            if (i>0) {
+                View divider = new View(this);
+                divider.setBackgroundColor(BASE);
+                profileRows.addView(divider,size(FILL,1,0));
+            }
+            LinearLayout line = row(profileRows);
+            line.setPadding(0,dp(8),0,dp(8));
+            RadioButton indicator = new RadioButton(this);
+            indicator.setChecked(chosen);
+            indicator.setClickable(false);
+            indicator.setFocusable(false);
+            indicator.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            line.addView(indicator,size(40,48,0));
+            LinearLayout label = new LinearLayout(this);
+            label.setOrientation(LinearLayout.VERTICAL);
+            label.setPadding(0,0,dp(6),0);
+            line.addView(label,size(AUTO,AUTO,0));
+            expand(label);
+            String name = entry.optString("Name");
+            text(label,name,16,NAVY).setTypeface(Typeface.DEFAULT_BOLD);
+            String kind = Profiles.kind(entry.optString("Profile"));
+            text(label,kind + (chosen?" · Выбран":""),14,chosen?BLUE:GRAY);
+            line.setContentDescription(name + (chosen?", выбран":", выбрать"));
+            line.setOnClickListener(v -> {
+                if (busy || RouteService.active) return;
+                if (chosen) closeProfiles();
+                else store(next -> Profiles.select(next,id),this::closeProfiles,false);
+            });
+            Button change = button(line,"Изменить",PALE,BLUE,v -> editProfile(id,""));
+            change.setContentDescription("Изменить профиль "+name);
+            enabled(change,!profilePanelActive);
+        }
+    }
+    private void scanQR() {
+        if (!loaded || busy) return;
+        if (checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA},REQUEST_CAMERA);
+        } else openCamera();
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
+        super.onRequestPermissionsResult(code,permissions,grants);
+        if (code!=REQUEST_CAMERA) return;
+        if (grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED) openCamera();
+        else toast("Камера недоступна. Добавьте профиль вручную или разрешите камеру в настройках.");
+    }
+    private void openCamera() {
+        if (isFinishing() || isDestroyed() || scanner!=null) return;
+        scanner = new QRScanner(this,raw -> editProfile(null,raw));
+        scanner.setOnDismissListener(d -> scanner=null);
+        scanner.show();
+    }
+    private void deleteProfile(String id,AlertDialog editor) {
+        new AlertDialog.Builder(this).setTitle("Удалить профиль?")
+                .setMessage("Восстановить данные можно будет только повторным добавлением.")
+                .setNegativeButton("Отмена",null)
+                .setPositiveButton("Удалить",(d,w) -> {
+                    if (busy || RouteService.active) return;
+                    store(next -> Profiles.remove(next,id),() -> {
+                        editor.dismiss();
+                        refreshProfiles();
+                    },false);
+                }).show();
+    }
+    private void editProfile(String id,String scanned) {
+        if (!loaded || busy || (id!=null && RouteService.active)) return;
+        JSONObject entry = id==null ? null : Profiles.find(settings,id);
+        if (id!=null && entry==null) return;
+        ScrollView scroll = new ScrollView(this);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(8),dp(20),dp(8));
+        scroll.addView(content);
         EditText name = profileField(content,"Название",1,60);
-        name.setText(settings.optString("Name"));
-        TextView hint = text(content,"Вставьте ссылку VLESS или текст файла WireGuard .conf",14,GRAY);
+        name.setText(entry==null ? Profiles.suggestion(scanned) : entry.optString("Name"));
+        TextView hint = text(content,scanned.isEmpty() ? "Вставьте ссылку VLESS или текст файла WireGuard .conf" :
+                "QR-код прочитан. Проверьте профиль перед сохранением.",14,GRAY);
         hint.setPadding(0,dp(10),0,0);
         EditText secret = profileField(content,"vless://…",4,65536);
+        secret.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         secret.setTransformationMethod(PasswordTransformationMethod.getInstance());
-        secret.setText(settings.optString("Profile"));
+        secret.setText(entry==null ? scanned : entry.optString("Profile"));
         CheckBox visible = new CheckBox(this);
         visible.setText("Показать данные профиля");
         content.addView(visible);
         visible.setOnCheckedChangeListener((v,show) -> secret.setTransformationMethod(show ? null : PasswordTransformationMethod.getInstance()));
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Профиль VPN").setView(content)
-                .setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).create();
-        dialog.setOnDismissListener(d -> secret.setText(""));
+        reveal = visible;
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(entry==null ? "Новый профиль" : "Изменить профиль").setView(scroll)
+                .setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null);
+        if (entry!=null) builder.setNeutralButton("Удалить",null);
+        AlertDialog dialog = builder.create();
+        profileEditor = dialog;
+        dialog.setOnDismissListener(d -> {
+            secret.setText("");
+            if (profileEditor==dialog) { reveal=null; profileEditor=null; }
+        });
         dialog.show();
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if (entry!=null) {
+            Button remove = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            remove.setTextColor(0xffac3434);
+            remove.setOnClickListener(v -> deleteProfile(id,dialog));
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (busy || (id!=null && RouteService.active)) return;
             String raw = secret.getText().toString().trim();
             String label = name.getText().toString().trim();
             if (raw.isEmpty()) { toast("Введите профиль"); return; }
+            boolean choose = id==null && !RouteService.active;
             store(next -> {
-                next.put("Name",label.isEmpty() ? "Мой профиль" : label);
-                next.put("Profile",raw);
-            },true,dialog::dismiss,false);
+                String target = Profiles.put(next,id,label,raw,choose);
+                validate(next,target);
+            },() -> {
+                dialog.dismiss();
+                if (choose) closeProfiles();
+                else if (profiles.getVisibility()==View.VISIBLE) refreshProfiles();
+                toast("Профиль сохранён");
+            },false);
         });
     }
 
+    private void validate(JSONObject data,String id) throws Exception {
+        if (!Core.validate(this,Profiles.connection(data,id)))
+            throw new IllegalArgumentException("Проверьте профиль, режим IPv4 и список исключений.");
+    }
     private void toggle() {
         error("");
         if (RouteService.active) {
@@ -450,11 +621,11 @@ public final class MainActivity extends Activity {
             catch (Exception e) { error("Система не приняла команду отключения."); }
             return;
         }
-        if (settings.optString("Profile").isEmpty()) { editProfile(); return; }
-        store(next -> {},true,null,true);
+        if (Profiles.selected(settings)==null) { editProfile(null,""); return; }
+        store(next -> validate(next,next.optString("Selected")),null,true);
     }
     private interface Change { void apply(JSONObject next) throws Exception; }
-    private void store(Change change, boolean validate, Runnable complete, boolean start) {
+    private void store(Change change, Runnable complete, boolean start) {
         if (busy) return;
         busy = true;
         address.setEnabled(false);
@@ -464,10 +635,6 @@ public final class MainActivity extends Activity {
             try {
                 JSONObject next = new JSONObject(settings.toString());
                 change.apply(next);
-                if (validate && !Core.validate(this,next)) {
-                    runOnUiThread(() -> failure("Проверьте профиль, режим IPv4 и список исключений."));
-                    return;
-                }
                 if (!start) Store.save(this,next);
                 runOnUiThread(() -> {
                     busy = false;

@@ -93,11 +93,11 @@ public final class RouteService extends VpnService {
 
     private void startTunnel(Session s) {
         try {
-            JSONObject settings = Store.read(this);
+            JSONObject settings = Profiles.open(Store.read(this));
             if (s.closed) return;
             Core c = new Core(this, "run");
             if (!s.attach(c)) return;
-            c.config(settings);
+            c.config(Profiles.connection(settings,settings.optString("Selected")));
             if (c.receive()[0] != 1) { fail(s,"Проверьте профиль и список исключений"); return; }
             if (s.closed) return;
             // The core owns the outer sockets. Capture both families even

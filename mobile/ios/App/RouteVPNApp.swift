@@ -3,10 +3,12 @@ import SwiftUI
 import NetworkExtension
 
 @MainActor final class Model: ObservableObject {
-    @Published var profile = Profile()
+    @Published private(set) var library = ProfileLibrary()
+    @Published var rules = ""
     @Published var status: NEVPNStatus = .disconnected
     @Published var notice = ""
     @Published var busy = true
+    private var loaded = false
     private var manager: NETunnelProviderManager?
     private var providerID: String { (Bundle.main.bundleIdentifier ?? "") + ".tunnel" }
 
@@ -21,16 +23,69 @@ import NetworkExtension
     }
 
     func load() async {
+        guard !loaded else { refresh(); return }
+        busy = true
         defer { busy = false }
         do {
-            profile = try Profile.load()
+            library = try ProfileLibrary.load()
+            rules = library.rules
             let all = try await NETunnelProviderManager.loadAllFromPreferences()
             manager = all.first { ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == providerID }
+            loaded = true
+            notice = ""
             refresh()
         } catch { notice = error.localizedDescription }
     }
 
     func refresh() { status = manager?.connection.status ?? .disconnected }
+
+    private func commit(_ next: ProfileLibrary) throws {
+        guard loaded else { throw Failure.storage }
+        try next.save()
+        library = next
+        notice = ""
+    }
+
+    func choose(_ id: UUID) throws {
+        refresh()
+        guard !busy, !running else { throw Failure.running }
+        var next = library
+        try next.select(id)
+        try commit(next)
+    }
+
+    func saveProfile(_ entry: SavedProfile) throws {
+        refresh()
+        let editing = library.profiles.contains { $0.id == entry.id }
+        guard !busy, !editing || !running else { throw Failure.running }
+        var next = library
+        try next.put(entry, choose: !editing && !running)
+        try commit(next)
+        notice = running ? "Профиль добавлен. Для переключения отключите VPN." : "Профиль сохранён"
+    }
+
+    func remove(_ id: UUID) throws {
+        refresh()
+        guard !busy, !running else { throw Failure.running }
+        var next = library
+        next.remove(id)
+        try commit(next)
+    }
+
+    func setIPv4(_ only: Bool) {
+        guard !running, !busy else { return }
+        var next = library
+        next.allowIPv6 = !only
+        do { try commit(next) } catch { notice = error.localizedDescription }
+    }
+
+    private func commitRules() throws {
+        var next = library
+        next.rules = rules
+        guard let chosen = next.selected else { throw Failure.invalid }
+        try next.connection(for: chosen).validate()
+        try commit(next)
+    }
 
     func toggle() async {
         guard !busy else { return }
@@ -43,7 +98,7 @@ import NetworkExtension
         busy = true
         defer { busy = false }
         do {
-            try profile.save()
+            try commitRules()
             let vpn = manager ?? NETunnelProviderManager()
             manager = vpn
             if !vpn.isEnabled || vpn.protocolConfiguration == nil {
@@ -63,7 +118,7 @@ import NetworkExtension
 
     func saveRules() {
         do {
-            try profile.save()
+            try commitRules()
             guard running else { notice = "Сохранено"; return }
             guard let connection = manager?.connection as? NETunnelProviderSession else { throw Failure.update }
             notice = "Обновляем маршруты…"
@@ -76,9 +131,11 @@ import NetworkExtension
     }
 }
 
+private enum ProfilePage { case list, manual, scanner }
+
 @main struct RouteVPNApp: App {
     @StateObject private var model = Model()
-    @State private var editing = false
+    @State private var modal: ProfilePage?
     @Environment(\.scenePhase) private var phase
     private let navy = Color(red: 0.08, green: 0.18, blue: 0.32)
     private let mint = Color(red: 0.53, green: 0.93, blue: 0.8)
@@ -89,38 +146,42 @@ import NetworkExtension
                 VStack(alignment: .leading, spacing: 16) {
                     Label("RouteVPN", systemImage: "point.topleft.down.curvedto.point.bottomright.up").font(.title.bold())
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(model.statusLabel).font(.title2.bold())
-                        Text(model.profile.profile.isEmpty ? "VLESS или WireGuard" : model.profile.name)
-                            .font(.subheadline).opacity(0.82)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(model.statusLabel).font(.title2.bold())
+                                Text(model.library.selected?.name ?? "VLESS или WireGuard")
+                                    .font(.subheadline).lineLimit(2).opacity(0.85)
+                            }
+                            Spacer()
+                            Button {
+                                modal = model.library.selected == nil ? .scanner : .list
+                            } label: {
+                                if model.library.selected == nil { Label("QR-код", systemImage: "qrcode.viewfinder") }
+                                else { Label("Профили", systemImage: "chevron.down") }
+                            }.buttonStyle(.bordered).disabled(model.busy)
+                        }
                         Button {
-                            if model.profile.profile.isEmpty && !model.running { editing = true }
+                            if model.library.selected == nil && !model.running { modal = .manual }
                             else { Task { await model.toggle() } }
                         } label: {
-                            Text(model.running ? "Отключить" : model.profile.profile.isEmpty ? "Добавить профиль" : "Подключить")
+                            Text(model.running ? "Отключить" : model.library.selected == nil ? "Добавить профиль" : "Подключить")
                                 .fontWeight(.semibold).frame(maxWidth: .infinity).padding(14)
                                 .foregroundColor(navy).background(mint, in: RoundedRectangle(cornerRadius: 12))
                         }.buttonStyle(.plain).disabled(model.busy)
                     }.padding(20).foregroundColor(.white).background(navy, in: RoundedRectangle(cornerRadius: 21))
                     if !model.notice.isEmpty { Text(model.notice).font(.subheadline).foregroundStyle(.secondary) }
-                    GroupBox {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Toggle("Только IPv4", isOn: Binding(get: { !model.profile.allowIPv6 },
-                                                                 set: { model.profile.allowIPv6 = !$0 }))
-                            Button { editing = true } label: {
-                                Label(model.profile.profile.isEmpty ? "Добавить профиль" : "Редактировать профиль", systemImage: "pencil")
-                            }
-                        }.padding(6)
-                    }.disabled(model.busy || model.running)
+                    Toggle("Только IPv4", isOn: Binding(get: { !model.library.allowIPv6 }, set: model.setIPv4))
+                        .disabled(model.busy || model.running)
                     GroupBox {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Без VPN").font(.headline)
-                            Text("По одному домену, IP или подсети на строку. Новые правила действуют для новых соединений.")
+                            Text("Один адрес на строку. Список общий для всех профилей.")
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            TextEditor(text: $model.profile.rules).font(.system(.body, design: .monospaced))
+                            TextEditor(text: $model.rules).font(.system(.body, design: .monospaced))
                                 .frame(minHeight: 140).autocorrectionDisabled()
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.25)))
                             Button("Сохранить изменения") { model.saveRules() }
-                                .buttonStyle(.borderedProminent).disabled(model.busy || model.profile.profile.isEmpty)
+                                .buttonStyle(.borderedProminent).disabled(model.busy || model.library.selected == nil)
                         }.padding(6)
                     }
                 }.padding(18)
@@ -128,50 +189,125 @@ import NetworkExtension
             .task { await model.load() }
             .onReceive(NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)) { _ in model.refresh() }
             .onChange(of: phase) { value in if value == .active { model.refresh() } }
-            .sheet(isPresented: $editing) { ProfileEditor(model: model, draft: model.profile) }
+            .sheet(item: $modal) { start in ProfileSheet(model: model, page: start) }
         }
     }
 }
 
-private struct ProfileEditor: View {
+extension ProfilePage: Identifiable {
+    var id: Self { self }
+}
+
+private struct ProfileSheet: View {
     @ObservedObject var model: Model
-    @State var draft: Profile
+    @State var page: ProfilePage
+    @State private var draft = SavedProfile()
     @State private var visible = false
+    @State private var fromScan = false
     @State private var errorText = ""
+    @State private var confirmDelete = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
 
+    private var editing: Bool { model.library.profiles.contains { $0.id == draft.id } }
+
+    private func edit(_ item: SavedProfile, scanned: Bool = false) {
+        errorText = ""
+        draft = item
+        visible = false
+        fromScan = scanned
+        page = .manual
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                TextField("Название", text: $draft.name)
-                Section("Ссылка VLESS или текст WireGuard") {
-                    if visible {
-                        TextEditor(text: $draft.profile).font(.system(.body, design: .monospaced))
-                            .autocorrectionDisabled().frame(minHeight: 180).privacySensitive()
-                    } else {
-                        SecureField("vless://…", text: $draft.profile).privacySensitive()
-                    }
-                    Toggle("Показать данные профиля", isOn: $visible)
+            Group {
+                switch page {
+                case .list: profileList
+                case .manual: form
+                case .scanner:
+                    QRScanner { entry in edit(entry, scanned: true) }
+                        .navigationTitle("Сканировать QR")
                 }
-                if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
             }
-            .navigationTitle("Профиль VPN")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Сохранить") {
-                        do {
-                            if draft.name.isEmpty { draft.name = "Мой профиль" }
-                            try draft.save()
-                            model.profile = draft
-                            model.notice = ""
-                            dismiss()
-                        } catch { errorText = error.localizedDescription }
-                    }.disabled(model.running)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(page == .list ? "Готово" : "Отмена") {
+                        if page == .list || model.library.profiles.isEmpty { dismiss() }
+                        else { visible = false; page = .list; errorText = "" }
+                    }
                 }
             }
             .onChange(of: phase) { value in if value != .active { visible = false } }
+        }
+    }
+
+    private var profileList: some View {
+        List {
+            Section {
+                Button { edit(SavedProfile()) } label: { Label("Добавить вручную", systemImage: "plus") }
+                Button { page = .scanner } label: { Label("Сканировать QR-код", systemImage: "qrcode.viewfinder") }
+            }
+            if model.running {
+                Text("Профиль можно добавить сейчас. Для переключения или изменения отключите VPN.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(model.library.profiles) { item in
+                HStack {
+                    Button {
+                        do { try model.choose(item.id); dismiss() }
+                        catch { errorText = error.localizedDescription }
+                    } label: {
+                        HStack {
+                            Image(systemName: model.library.selectedID == item.id ? "checkmark.circle.fill" : "circle")
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.name).font(.headline).foregroundStyle(.primary)
+                                Text(item.kind).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }.contentShape(Rectangle())
+                    }
+                    Button { edit(item) } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
+                        .accessibilityLabel("Изменить профиль \(item.name)")
+                }.buttonStyle(.borderless).disabled(model.running || model.busy)
+            }
+            if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
+        }.navigationTitle("Профили")
+    }
+
+    private var form: some View {
+        Form {
+            TextField("Название", text: $draft.name)
+            Section("Ссылка VLESS или текст WireGuard") {
+                if fromScan { Text("QR-код прочитан. Проверьте профиль перед сохранением.").font(.subheadline) }
+                if visible && phase == .active {
+                    TextEditor(text: $draft.profile).font(.system(.body, design: .monospaced))
+                        .autocorrectionDisabled().frame(minHeight: 180).privacySensitive()
+                } else {
+                    SecureField("vless://…", text: $draft.profile).privacySensitive()
+                }
+                Toggle("Показать данные профиля", isOn: $visible)
+            }
+            if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
+            if editing {
+                Button("Удалить профиль", role: .destructive) { confirmDelete = true }
+                    .disabled(model.running)
+                    .confirmationDialog("Удалить профиль?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Удалить", role: .destructive) {
+                            do { try model.remove(draft.id); dismiss() }
+                            catch { errorText = error.localizedDescription }
+                        }
+                    }
+            }
+        }
+        .navigationTitle(editing ? "Изменить профиль" : "Новый профиль")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Сохранить") {
+                    do { try model.saveProfile(draft); dismiss() }
+                    catch { errorText = error.localizedDescription }
+                }.disabled(model.busy || (editing && model.running))
+            }
         }
     }
 }

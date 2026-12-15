@@ -10,6 +10,7 @@
 		0BB21B65ADC3B7DF20CA2FD6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8FEE5419FF60ABC8357644F8 /* Assets.xcassets */; };
 		2D2517D74C9F75A6420A79F1 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A10029036C3C5C39017B1F8 /* Profile.swift */; };
 		5BAB91FC61E1874BC70F1105 /* RouteVPNApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CAF51E7DA9D131505581E7E /* RouteVPNApp.swift */; };
+		A2CFB275886D4CEE8055C1F4 /* QRScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 812C763ED8744A61B9F28407 /* QRScanner.swift */; };
 		7B372429335070939239C5BB /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A10029036C3C5C39017B1F8 /* Profile.swift */; };
 		8EB274837C7691FC6B69B538 /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91CB23A3A5A7CB45EA010D89 /* PacketTunnelProvider.swift */; };
 		975B63CB006E90F4CC920DD3 /* PacketTunnel.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 4961508113158BCBBB83E323 /* PacketTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -50,6 +51,7 @@
 		584899F80B7818DAD0B02688 /* Bridge.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
 		5B12E91660A4684596A1A32E /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		8CAF51E7DA9D131505581E7E /* RouteVPNApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RouteVPNApp.swift; sourceTree = "<group>"; };
+		812C763ED8744A61B9F28407 /* QRScanner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QRScanner.swift; sourceTree = "<group>"; };
 		8FEE5419FF60ABC8357644F8 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		91CB23A3A5A7CB45EA010D89 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
 		936B5AC91FB69EEBBF5D0B3A /* RouteVPN.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = RouteVPN.entitlements; sourceTree = "<group>"; };
@@ -90,6 +92,7 @@
 			isa = PBXGroup;
 			children = (
 				8CAF51E7DA9D131505581E7E /* RouteVPNApp.swift */,
+				812C763ED8744A61B9F28407 /* QRScanner.swift */,
 				8FEE5419FF60ABC8357644F8 /* Assets.xcassets */,
 				5B12E91660A4684596A1A32E /* Info.plist */,
 				4FF755DA315050E19516D74A /* RouteVPN.entitlements */,
@@ -293,6 +296,7 @@
 			files = (
 				7B372429335070939239C5BB /* Profile.swift in Sources */,
 				5BAB91FC61E1874BC70F1105 /* RouteVPNApp.swift in Sources */,
+				A2CFB275886D4CEE8055C1F4 /* QRScanner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -398,6 +402,8 @@
 					CoreFoundation,
 					"-framework",
 					NetworkExtension,
+					"-framework",
+					Network,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROUTEVPN_ID).tunnel";
 				SDKROOT = iphoneos;
@@ -435,6 +441,8 @@
 					CoreFoundation,
 					"-framework",
 					NetworkExtension,
+					"-framework",
+					Network,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROUTEVPN_ID).tunnel";
 				SDKROOT = iphoneos;
@@ -474,6 +482,8 @@
 					CoreFoundation,
 					"-framework",
 					NetworkExtension,
+					"-framework",
+					Network,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROUTEVPN_ID)";
 				SDKROOT = iphoneos;
@@ -571,6 +581,8 @@
 					CoreFoundation,
 					"-framework",
 					NetworkExtension,
+					"-framework",
+					Network,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(ROUTEVPN_ID)";
 				SDKROOT = iphoneos;

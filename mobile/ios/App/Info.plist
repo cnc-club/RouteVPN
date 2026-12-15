@@ -17,7 +17,9 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>3</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Камера нужна для чтения QR-кода с профилем VPN. Изображение обрабатывается на устройстве.</string>
 	<key>KeychainGroup</key>
 	<string>$(AppIdentifierPrefix)$(ROUTEVPN_ID).profiles</string>
 	<key>NSHumanReadableCopyright</key>
