@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"routevpn/internal/tunnel"
 	"routevpn/mobile/engine"
+	"strings"
 	"sync"
 )
 
@@ -38,6 +40,19 @@ func send(b []byte) error {
 }
 func main() {
 	if len(os.Args) != 2 {
+		return
+	}
+	if os.Args[1] == "rules" {
+		raw := read(512 << 10)
+		if raw == nil {
+			return
+		}
+		rules, err := tunnel.ExtractRules(string(raw))
+		if err != nil {
+			_ = send(append([]byte{3}, err.Error()...))
+		} else {
+			_ = send(append([]byte{1}, strings.Join(rules, "\n")...))
+		}
 		return
 	}
 	var c engine.Config

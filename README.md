@@ -1,19 +1,31 @@
 # RouteVPN
 
-VPN-клиент для macOS и Windows с раздельным туннелированием по сайтам, IP и подсетям. Подключается к Red Shield VPN и другим провайдерам, которые выдают профили VLESS или WireGuard. Для Android доступен первый APK, для iPhone — проект Xcode.
+VPN-клиент для macOS, Windows и Android с раздельным туннелированием по сайтам, IP и подсетям. Подключается к Red Shield VPN и другим провайдерам, которые выдают профили VLESS или WireGuard. Для iPhone доступен проект Xcode.
 
 В одном окне можно выбрать профиль, включить VPN, добавить исключения и проверить маршрут сайта. Для работы нужен собственный сервер или профиль провайдера. RouteVPN не связан с Red Shield VPN.
 
-## Предварительный выпуск 1.4.0
+## Предварительные выпуски
 
 | Платформа | Скачать |
 | --- | --- |
 | macOS 12.5 и новее, Intel и Apple Silicon | [DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-macOS-12.5-universal.dmg) · [PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-macOS-12.5-universal.pkg) |
 | Windows 10/11 x64 | [Установщик EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-Windows-x64-Setup.exe) · [Переносной ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-1.4.0-Windows-x64.zip) |
-| Android 9 и новее, ARM64 | [APK 1.0 alpha 1](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-Android-1.0-alpha1-arm64.apk) |
+| Android 9 и новее, ARM64 | [APK 1.0 alpha 2](https://github.com/cnc-club/RouteVPN/releases/download/v1.0.0-android.alpha2/RouteVPN-Android-1.0-alpha2-arm64.apk) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.0.0-android.alpha2/SHA256SUMS.txt) |
 | iPhone с iOS 16 и новее | [Проект Xcode с исходниками](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/RouteVPN-iPhone-Xcode.zip) |
 
-[Все файлы](https://github.com/cnc-club/RouteVPN/releases/tag/v1.4.0-preview.1) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/SHA256SUMS.txt) · [Мобильные версии](mobile/README.md)
+[Все выпуски](https://github.com/cnc-club/RouteVPN/releases) · [SHA-256 для 1.4.0 preview 1](https://github.com/cnc-club/RouteVPN/releases/download/v1.4.0-preview.1/SHA256SUMS.txt) · [Мобильные версии](mobile/README.md)
+
+На Android нажмите **Отключить** в приложении или уведомлении, чтобы сразу закрыть туннель. В разделе **Без VPN** можно добавить адрес, вставить несколько ссылок или удалить строку крестиком. Кнопка **Как текст** открывает весь список без форматирования. Например, из `https://wiki.example.org:8443/help?q=1` останется `wiki.example.org`.
+
+## Скриншоты
+
+| Настольное приложение | Android · Исключения | Android · Как текст |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/desktop.png" width="370" alt="Главное окно RouteVPN на macOS"> | <img src="docs/screenshots/android-connected.png" width="225" alt="Отключение VPN и список адресов на Android"> | <img src="docs/screenshots/android-text.png" width="225" alt="Список адресов в текстовом редакторе"> |
+
+На снимках показаны тестовые данные. Окно macOS отрисовано в WebKit, экраны Android — в Robolectric.
+
+## Настольная версия 1.4.0
 
 В 1.4.0 список **Без VPN** обновляется при добавлении, удалении и сохранении текста. Действующие соединения сохраняют маршрут. В окне программы рядом с профилем появилась кнопка с карандашом. Можно изменить название во время сеанса. Для изменения самого профиля отключите VPN. Вставьте другую ссылку, выберите файл или нажмите **Показать и изменить сохранённые данные**. При этом ключи будут видны на экране.
 
