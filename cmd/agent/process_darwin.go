@@ -13,3 +13,7 @@ func signalStop(c *exec.Cmd) { c.Process.Signal(syscall.SIGTERM) }
 func profileCheckCommand() string { return "unavailable" }
 
 func runService(string) {}
+
+func rulesDirectory() (string, error) {
+	return os.MkdirTemp("/private/var/run", "routevpn-")
+}

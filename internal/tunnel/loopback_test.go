@@ -85,7 +85,12 @@ func testLoopback(t *testing.T, windows bool) {
 		"outbounds": []object{{"type": "direct", "tag": "local"}},
 	}, &log1)
 	link := fmt.Sprintf("vless://%s@127.0.0.1:%d?security=tls&sni=example.com", uid, service)
-	cfg, e := build(Request{Profile: link, Rules: []string{"bypass.test", "*.direct.test", "203.0.113.0/24"}}, Probe{health, "localtest"}, windows)
+	initial := []string{"bypass.test", "*.direct.test", "203.0.113.0/24"}
+	live, e := NewLiveRules(t.TempDir(), initial)
+	if e != nil {
+		t.Fatal(e)
+	}
+	cfg, e := makeConfig(Request{Profile: link, Rules: initial}, Probe{health, "localtest"}, windows, routeSource, live)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -227,7 +232,63 @@ func testLoopback(t *testing.T, windows bool) {
 		if test.want == "tunnel" {
 			key = tunnelKey
 		}
-		sshTyping(t, conn, test.address, key)
+		sshTyping(t, conn, test.address, key, func() {
+			if test.address == "203.0.113.5:22" {
+				// Drop this very SSH server from the direct list mid-session.
+				if err := live.Update(initial[:2]); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+	// Keep one connection alive as both rule sets change and verify that
+	// subsequent connections take the new route using the same core process.
+	purl, _ := url.Parse(fmt.Sprintf("socks5://127.0.0.1:%d", device))
+	transport := &http.Transport{Proxy: http.ProxyURL(purl)}
+	defer transport.CloseIdleConnections()
+	persistent := &http.Client{Transport: transport, Timeout: 2 * time.Second}
+	fresh := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(purl), DisableKeepAlives: true}, Timeout: 2 * time.Second}
+	get := func(client *http.Client) string {
+		response, err := client.Get(strings.Replace(target.URL, "127.0.0.1", "bypass.test", 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(response.Body)
+		return string(body)
+	}
+	if get(persistent) != "direct" {
+		t.Fatal("initial path")
+	}
+	for _, change := range []struct {
+		rules     []string
+		want, ssh string
+	}{
+		{nil, "vpn", "tunnel"}, {initial, "direct", "direct"}, {[]string{"203.0.113.5"}, "vpn", "direct"}, {[]string{"bypass.test"}, "direct", "tunnel"},
+	} {
+		if err := live.Update(change.rules); err != nil {
+			t.Fatal(err)
+		}
+		for until := time.Now().Add(4 * time.Second); ; {
+			time.Sleep(120 * time.Millisecond)
+			path := get(fresh)
+			conn, err := socks.(proxy.ContextDialer).DialContext(ctx, "tcp", "203.0.113.5:22")
+			if err != nil {
+				t.Fatal(err)
+			}
+			conn.SetReadDeadline(time.Now().Add(time.Second))
+			greeting, _ := bufio.NewReader(conn).ReadString('\n')
+			conn.Close()
+			if path == change.want && greeting == "SSH-2.0-"+change.ssh+"\r\n" {
+				break
+			}
+			if time.Now().After(until) {
+				t.Fatalf("rules not reloaded: HTTP %q, SSH %q", path, greeting)
+			}
+		}
+		if get(persistent) != "direct" {
+			t.Fatal("existing connection changed path")
+		}
 	}
 }
 

@@ -87,6 +87,17 @@ func serve(c net.Conn, core string) {
 		return
 	}
 	c.SetReadDeadline(time.Time{})
+	dir, err := rulesDirectory()
+	if err != nil {
+		status("failed")
+		return
+	}
+	defer os.RemoveAll(dir)
+	live, err := tunnel.NewLiveRules(dir, req.Rules)
+	if err != nil {
+		status("invalid")
+		return
+	}
 	failures := 0
 	for {
 		if tunnel.OtherTunnel() {
@@ -101,7 +112,7 @@ func serve(c net.Conn, core string) {
 			status("failed")
 			return
 		}
-		cfg, e := tunnel.Build(req, probe)
+		cfg, e := live.Build(req, probe)
 		if e != nil {
 			status("invalid")
 			return
@@ -135,6 +146,24 @@ func serve(c net.Conn, core string) {
 		for {
 			select {
 			case next, open := <-requests:
+				if open {
+					if err := live.Update(next.Rules); err != nil {
+						_ = live.Update(req.Rules)
+						if !status("rules-error") {
+							ok = false
+							break loop
+						}
+						continue
+					}
+					if next.AllowIPv6 == req.AllowIPv6 {
+						req = next
+						if !status("rules-ok") {
+							ok = false
+							break loop
+						}
+						continue
+					}
+				}
 				req, ok = next, open
 				apply = open
 				failures = 0
@@ -181,6 +210,13 @@ func serve(c net.Conn, core string) {
 		case next, open := <-requests:
 			if !open {
 				return
+			}
+			if live.Update(next.Rules) != nil {
+				status("rules-error")
+				continue
+			}
+			if next.AllowIPv6 == req.AllowIPv6 {
+				status("rules-ok")
 			}
 			req = next
 		case <-time.After(time.Duration(failures) * time.Second):

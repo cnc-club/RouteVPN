@@ -64,7 +64,7 @@ func echoSSH(conn net.Conn, conf *ssh.ServerConfig) {
 	io.Copy(stream, stream)
 }
 
-func sshTyping(t *testing.T, conn net.Conn, address string, key ssh.PublicKey) {
+func sshTyping(t *testing.T, conn net.Conn, address string, key ssh.PublicKey, duringIdle ...func()) {
 	t.Helper()
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(3 * time.Second))
@@ -85,6 +85,9 @@ func sshTyping(t *testing.T, conn net.Conn, address string, key ssh.PublicKey) {
 	var worst time.Duration
 	for i, char := range []byte("short input after idle") {
 		if i == 6 {
+			for _, change := range duringIdle {
+				change()
+			}
 			time.Sleep(1200 * time.Millisecond)
 		}
 		start := time.Now()

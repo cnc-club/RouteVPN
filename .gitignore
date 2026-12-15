@@ -8,3 +8,9 @@
 *.key
 settings.json
 dist/
+*.apk
+*.p12
+*.jks
+*.mobileprovision
+xcuserdata/
+DerivedData/

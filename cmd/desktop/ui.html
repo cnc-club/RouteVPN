@@ -71,6 +71,8 @@ dialog h2{font-size:20px;letter-spacing:-.5px}dialog p{margin-top:9px}dialog lab
 dialog p .link{display:inline}
 dialog .row.end{justify-content:flex-end;margin-top:21px}dialog .quiet{height:38px;padding:0 14px;background:#eff2f7}dialog .quiet:hover{background:#e2e9f3}
 dialog #pick{margin:10px 0 3px}
+#profileText{display:block;resize:vertical;user-select:text;-webkit-user-select:text;width:100%;height:130px;border:1px solid #cdd9ed;border-radius:10px;padding:10px;overflow-wrap:anywhere;font:12px/18px ui-monospace,Menlo,Consolas,monospace}
+#revealProfile{margin-top:10px}#editProfile{color:var(--accent)}
 #editor{width:560px;padding:21px}
 #rulesText{width:100%;height:clamp(135px,44vh,400px);display:block;resize:none;user-select:text;-webkit-user-select:text;color:inherit;background:#f8fafd;border:1px solid #cfdaea;border-radius:11px;margin:14px 0 9px;padding:11px 13px;font:13px/21px ui-monospace,Menlo,Consolas,monospace}
 #rulesText:focus{outline:3px solid #5894ed33;border-color:#6e91e1}
@@ -139,14 +141,14 @@ dialog #pick{margin:10px 0 3px}
 <section class="card row" id="profiles" hidden>
 <div class="tile"><svg><use href="#serverIcon"/></svg></div>
 <div class="grow"><div class="choose"><select id="select" aria-label="Профиль VPN"></select><svg><use href="#down"/></svg></div><p id="server"></p></div>
-<button class="soft" id="addProfile"><svg><use href="#plus"/></svg>Профиль</button><button class="icon danger" id="removeProfile" title="Удалить профиль" aria-label="Удалить профиль"><svg><use href="#trash"/></svg></button>
+<button class="soft" id="addProfile"><svg><use href="#plus"/></svg>Профиль</button><button class="icon" id="editProfile" title="Редактировать профиль" aria-label="Редактировать профиль"><svg><use href="#pencil"/></svg></button><button class="icon danger" id="removeProfile" title="Удалить профиль" aria-label="Удалить профиль"><svg><use href="#trash"/></svg></button>
 </section>
 <section id="rules" class="card">
 <div class="row"><h2>Без VPN <span id="count">0</span></h2><button class="link" id="editRules"><svg><use href="#pencil"/></svg>Редактировать как текст</button></div>
-<p>Эти сайты, их поддомены и IP открываются напрямую.</p>
+<p>Для новых соединений изменения действуют без перезапуска VPN.</p>
 <form id="ruleForm"><input type="text" id="rule" aria-label="Адрес для прямого подключения" placeholder="Сайт, IP или подсеть" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button class="primary" type="submit">Добавить</button></form>
 <div id="list"></div>
-<div class="row" id="changes" hidden><span>Изменения после переподключения</span><button class="link" id="apply">Применить</button></div>
+<div class="row" id="changes" hidden><span id="changeText" role="status"></span><button class="link" id="apply">Применить</button></div>
 </section>
 <div class="row" id="loginRow"><label title="Открывать RouteVPN при входе в систему"><input type="checkbox" id="login" role="switch">Автозапуск</label>
 <label title="Использовать только IPv4. Запросы к IPv6 не отправляются напрямую."><input type="checkbox" id="ipv4" role="switch" checked>Только IPv4</label>
@@ -171,15 +173,20 @@ dialog #pick{margin:10px 0 3px}
 <div class="row"><input id="target" type="text" placeholder="Домен или IP" aria-label="Домен или IP" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="submit" class="primary" id="runTest">Проверить</button></div></form>
 <p id="report" hidden></p><p id="pendingHint" hidden>Пока действуют предыдущие настройки.</p><div class="row end"><button class="quiet cancel">Закрыть</button></div></dialog>
 <dialog id="add">
-<h2>Добавить профиль</h2>
-<p>В <button class="link account">личном кабинете Red Shield</button> выберите «Настройка вручную» → VLESS (XTLS). Скопируйте ссылку для нужной страны.</p>
+<h2 id="profileTitle">Добавить профиль</h2>
+<p id="addHelp">В <button class="link account">личном кабинете Red Shield</button> выберите «Настройка вручную» → VLESS (XTLS). Скопируйте ссылку для нужной страны.</p>
+<p id="editHelp" hidden></p>
 <form id="profileForm" autocomplete="off">
+<div id="credentials">
 <label for="secret">Ссылка VLESS или файл WireGuard</label>
 <input type="password" id="secret" placeholder="vless://…" autocomplete="new-password" spellcheck="false">
+<textarea id="profileText" hidden aria-label="Настройки профиля с ключами" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea>
 <button type="button" class="link" id="pick"><svg><use href="#import"/></svg><span>Выбрать .conf или .txt</span></button>
+<button type="button" class="link" id="revealProfile" hidden>Показать и изменить сохранённые данные</button>
+</div>
 <label for="name">Название профиля</label>
 <input type="text" id="name" maxlength="60" placeholder="Из профиля" autocomplete="off">
-<p>Подойдёт и другой провайдер с VLESS или WireGuard. Перед подключением выключите прежний VPN.</p>
+<p id="providerHelp">Подойдёт и другой провайдер с VLESS или WireGuard. Перед подключением выключите прежний VPN.</p>
 <p class="red" id="profileError" hidden></p>
 <div class="row end"><button type="button" class="quiet cancel">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
 </form></dialog>
@@ -261,6 +268,9 @@ function render(){
  if(prevProfiles!==options){prevProfiles=options;$('select').replaceChildren(...(state.Profiles||[]).map(item=>new Option(item.Name,item.ID)))}
  if(p){$('select').value=p.ID;$('server').textContent=p.Kind+'  ·  '+p.Server}
  $('changes').hidden=!state.Pending||off;
+ $('changeText').textContent=state.UpdatingRules?'Обновляем маршруты…':state.RetryRules?'Не удалось обновить маршруты':'Для смены режима IPv4 нужно переподключение';
+ $('apply').hidden=!!state.UpdatingRules;
+ $('apply').textContent=state.RetryRules?'Повторить':'Переподключить';
  $('apply').disabled=!['online','offline','conflict'].includes(state.Status);
  $('pendingHint').hidden=!state.Pending;
  if($('diagnosis').open){
@@ -287,7 +297,28 @@ function render(){
   list.append(row);
  });list.scrollTop=scroll;
 }
-function showAdd(){$('profileForm').reset();$('profileError').hidden=true;fileValue='';$('pick').querySelector('span').textContent='Выбрать .conf или .txt';$('add').showModal();$('secret').focus()}
+let editID='',initialText='';
+function showAdd(edit=false){
+ const p=edit?current():null, locked=state.Status!=='off'||state.Monitoring;
+ editID=p?.ID||'';fileValue=initialText='';
+ $('profileForm').reset();$('profileError').hidden=true;
+ $('profileTitle').textContent=p?'Редактировать профиль':'Добавить профиль';
+ $('name').value=p?.Name||'';$('addHelp').hidden=$('providerHelp').hidden=!!p;
+ $('editHelp').hidden=!p;
+ $('editHelp').textContent=locked?'Сейчас можно изменить название. Чтобы заменить ключи, отключите VPN и завершите проверку.':'Чтобы сохранить ключи, оставьте поле пустым. Для замены вставьте новую ссылку или выберите файл.';
+ $('credentials').hidden=!!p&&locked;
+ $('secret').placeholder=p?'Оставить текущие данные':'vless://…';
+ $('secret').hidden=false;$('profileText').hidden=true;$('revealProfile').hidden=!p;
+ $('pick').querySelector('span').textContent='Выбрать .conf или .txt';
+ $('add').showModal();$(p?'name':'secret').focus()
+}
+$('revealProfile').onclick=run(async()=>{
+ const id=editID, result=await send('profileText',{ID:id});
+ if(!$('add').open||id!==editID)return;
+ initialText=result.ProfileText;$('profileText').value=initialText;
+ $('secret').hidden=$('revealProfile').hidden=true;$('profileText').hidden=false;
+ $('editHelp').textContent='Видны секретные ключи. Не показывайте это окно другим людям.';$('profileText').focus()
+});
 $('main').onclick=run(async()=>{if(!current())showAdd();else await send(state.Status==='off'?'connect':'stop')});
 $('module').onclick=run(async()=>{
  $('moduleError').hidden=true;
@@ -300,7 +331,8 @@ for(const action of ['installModule','removeModule'])$(action).onclick=run(async
  $('installModule').disabled=$('removeModule').disabled=true;
  try{await send(action)}finally{render()}
 });
-$('addProfile').onclick=showAdd;
+$('addProfile').onclick=()=>showAdd();
+$('editProfile').onclick=()=>showAdd(true);
 $('removeProfile').onclick=()=>{$('removal').textContent='Профиль «'+current().Name+'» и его ключ будут удалены с этого компьютера. Список исключений сохранится.';$('remove').showModal()};
 $('confirm').onclick=run(async()=>{$('remove').close();await send('remove',{Value:state.Selected})});
 $('select').onchange=run(()=>send('select',{Value:$('select').value}));
@@ -324,19 +356,28 @@ $('inspectForm').onsubmit=run(async()=>{
 });
 $('auto').onchange=run(()=>send('auto',{Value:$('auto').checked?'yes':'no'}));
 $('apply').onclick=run(()=>send('apply'));
-$('apply').title='VPN ненадолго отключится для применения настроек';
 for(const b of document.querySelectorAll('.cancel'))b.onclick=()=>b.closest('dialog').close();
 for(const b of document.querySelectorAll('.account'))b.onclick=run(()=>send('account'));
 $('pick').onclick=()=>{$('file').value='';$('file').click()};
 $('file').onchange=run(async()=>{
  const f=$('file').files[0];if(!f)return;if(f.size>65536)throw Error('Размер файла превышает 64 КБ.');
- fileValue=await f.text();$('secret').value='********';$('pick').querySelector('span').textContent='Выбрать другой файл';
+ const id=editID,value=await f.text();if(!$('add').open||editID!==id)return;
+ if(!value.trim())throw Error('Выберите непустой файл.');
+ fileValue=value;$('secret').value='********';$('pick').querySelector('span').textContent='Выбрать другой файл';
+ $('revealProfile').hidden=true;if(!$('profileText').hidden)$('profileText').value=value;
  if(!$('name').value&&f.name.toLowerCase().endsWith('.conf'))$('name').value=f.name.slice(0,-5);
 });
-$('secret').oninput=()=>{fileValue='';$('pick').querySelector('span').textContent='Выбрать .conf или .txt'};
+$('secret').oninput=()=>{fileValue='';$('revealProfile').hidden=!editID||!!$('secret').value;$('pick').querySelector('span').textContent='Выбрать .conf или .txt'};
 $('secret').onpaste=e=>{const value=e.clipboardData.getData('text');if(value.includes('\n')){e.preventDefault();fileValue=value.trim();$('secret').value='********'}};
-$('add').onclose=()=>{fileValue='';$('secret').value=''};
-$('profileForm').onsubmit=run(async()=>{await send('add',{Name:$('name').value,Value:fileValue||$('secret').value.trim()});$('add').close()});
+$('add').onclose=()=>{editID=fileValue=initialText='';$('secret').value=$('profileText').value='';$('file').value=''};
+$('profileForm').onsubmit=run(async()=>{
+ let value=fileValue||$('secret').value.trim();
+ if(!$('profileText').hidden){
+   const text=$('profileText').value.trim();if(!text)throw Error('Введите данные профиля.');
+   value=text===initialText.trim()?'':text;
+ }
+ await send(editID?'edit':'add',{ID:editID,Name:$('name').value,Value:value});$('add').close()
+});
 $('ruleForm').onsubmit=run(async()=>{const value=$('rule').value.trim();if(!value)return;await send('rules',{Rules:[value,...(state.Rules||[])]});$('rule').value='';$('list').scrollTop=0;$('rule').focus()});
 $('rule').onpaste=e=>{const v=e.clipboardData.getData('text');if(v.includes('\n')){e.preventDefault();$('rule').value=v.trim().replace(/\s+/g,' ')}};
 const field=$('rulesText');

@@ -22,6 +22,21 @@ func prepare() bool {
 	return windows.GetCurrentProcessToken().IsElevated() && prepareJob()
 }
 
+func rulesDirectory() (string, error) {
+	root, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(root, "RouteVPN-Session-"+control.Token())
+	sd, err := windows.SecurityDescriptorFromString("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+	if err != nil {
+		return "", err
+	}
+	sa := windows.SecurityAttributes{SecurityDescriptor: sd}
+	sa.Length = uint32(unsafe.Sizeof(sa))
+	return path, windows.CreateDirectory(windows.StringToUTF16Ptr(path), &sa)
+}
+
 func runService(arg string) {
 	control.RunWindowsService(arg, prepareJob, func(c net.Conn) {
 		// Session 0 services normally have no console. Give the core a

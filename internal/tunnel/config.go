@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/netip"
 	"runtime"
-	"strings"
 )
 
 const fake4 = "198.18.0.0/15"
@@ -59,7 +58,7 @@ func (u uplink) bind(out object) {
 	out["inet4_bind_address"] = u.addr.String()
 }
 
-func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) uplink) ([]byte, error) {
+func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) uplink, live ...*LiveRules) ([]byte, error) {
 	p, e := Parse(req.Profile)
 	if e != nil {
 		return nil, e
@@ -80,15 +79,15 @@ func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) 
 	if e != nil {
 		return nil, e
 	}
-	var domains, cidrs []string
-	for _, s := range rules {
-		if ip, e := netip.ParseAddr(s); e == nil {
-			cidrs = append(cidrs, netip.PrefixFrom(ip, ip.BitLen()).String())
-		} else if strings.Contains(s, "/") {
-			cidrs = append(cidrs, s)
+	domains, cidrs := splitRules(rules)
+	dynamic := len(live) > 0 && !checkOnly
+	domainRule := func(r object) object {
+		if dynamic {
+			r["rule_set"] = domainTag
 		} else {
-			domains = append(domains, strings.TrimPrefix(s, "*"))
+			r["domain_suffix"] = domains
 		}
+		return r
 	}
 	// Bootstrap and direct-domain lookups must not depend on the VPN.
 	bootstrap := object{"tag": "outside", "type": "https", "server": "1.1.1.1"}
@@ -165,18 +164,20 @@ func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) 
 		// NOERROR with an empty answer leaves the A result intact, unlike NXDOMAIN.
 		dnsRules = append(dnsRules, object{"query_type": "AAAA", "action": "predefined", "rcode": "NOERROR"})
 	}
-	if len(domains) > 0 {
+	if dynamic || len(domains) > 0 {
 		// Only exception names get synthetic addresses. This keeps other names on
 		// the same CDN IP private and works for apps without a visible TLS hostname.
 		fake := object{"type": "fakeip", "tag": "names", "inet4_range": fake4, "inet6_range": fake6}
 		servers = append(servers, fake)
 		dnsRules = append(dnsRules,
-			object{"inbound": "device", "domain_suffix": domains, "query_type": []string{"A", "AAAA"}, "action": "route", "server": "names", "rewrite_ttl": 1},
-			object{"inbound": "device", "domain_suffix": domains, "action": "route", "server": "outside"},
+			domainRule(object{"inbound": "device", "query_type": []string{"A", "AAAA"}, "action": "route", "server": "names", "rewrite_ttl": 1}),
+			domainRule(object{"inbound": "device", "action": "route", "server": "outside"}),
 		)
-		routes = append(routes, object{"domain_suffix": domains, "action": "route", "outbound": "direct"})
+		routes = append(routes, domainRule(object{"action": "route", "outbound": "direct"}))
 	}
-	if len(cidrs) > 0 {
+	if dynamic {
+		routes = append(routes, object{"rule_set": addressTag, "action": "route", "outbound": "direct"})
+	} else if len(cidrs) > 0 {
 		routes = append(routes, object{"ip_cidr": cidrs, "action": "route", "outbound": "direct"})
 	}
 	routes = append(routes, object{"ip_cidr": privateRanges, "action": "route", "outbound": "direct"})
@@ -184,10 +185,10 @@ func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) 
 	// VLESS early data. No protocol detection may select the direct outbound.
 	sshPorts := []int{22, 2222}
 	routes = append(routes, object{"network": "tcp", "port": sshPorts, "action": "sniff", "sniffer": []string{"ssh"}, "timeout": "10ms"})
-	if len(domains) > 0 {
+	if dynamic || len(domains) > 0 {
 		routes = append(routes,
 			object{"network": "tcp", "port": sshPorts, "invert": true, "action": "sniff", "sniffer": []string{"tls", "http", "quic"}, "timeout": "300ms"},
-			object{"domain_suffix": domains, "action": "route", "outbound": "direct"},
+			domainRule(object{"action": "route", "outbound": "direct"}),
 		)
 	}
 	if p.v4only && req.AllowIPv6 {
@@ -211,6 +212,25 @@ func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) 
 		"log": object{"level": "warn", "timestamp": false},
 		"dns": dns, "inbounds": []object{tun, check},
 		"route": object{"auto_detect_interface": true, "default_domain_resolver": "outside", "final": "vpn", "rules": routes},
+	}
+	if dynamic {
+		router := out["route"].(object)
+		router["rule_set"] = live[0].sets()
+		if probe.Port == 0 {
+			// Mobile platforms supply raw packets through the OS VPN API.
+			// Don't open a SOCKS listener or manage host routes here.
+			tun["auto_route"], tun["strict_route"], tun["interface_name"] = false, false, "routevpn"
+			router["auto_detect_interface"] = false
+			var deviceRules []object
+			for _, r := range routes {
+				if r["inbound"] != "health" {
+					deviceRules = append(deviceRules, r)
+				}
+			}
+			router["rules"] = deviceRules
+			out["inbounds"] = []object{tun}
+			out["log"] = object{"disabled": true}
+		}
 	}
 	if p.Kind == "WireGuard" {
 		out["endpoints"] = []object{p.vpn}

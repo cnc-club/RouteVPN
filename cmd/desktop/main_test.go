@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +12,79 @@ import (
 
 	"routevpn/internal/tunnel"
 )
+
+func TestRulesWithoutReconnect(t *testing.T) {
+	client, worker := net.Pipe()
+	defer client.Close()
+	defer worker.Close()
+	var a App
+	a.load(filepath.Join(t.TempDir(), "settings.json"))
+	a.session = &session{conn: client}
+	a.Status = "online"
+	a.Since = 123
+	updates := make(chan tunnel.Request, 3)
+	go func() {
+		decoder := json.NewDecoder(worker)
+		for {
+			var req tunnel.Request
+			if decoder.Decode(&req) != nil {
+				return
+			}
+			updates <- req
+		}
+	}()
+	if err := a.action(request{Action: "ipv4", Value: "no"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"first.example", "next.example", "final.example"} {
+		if err := a.action(request{Action: "rules", Rules: []string{v}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, want := range []string{"first.example", "final.example"} {
+		if !a.UpdatingRules {
+			t.Fatal("no update pending")
+		}
+		r := <-updates
+		if r.Profile != "" || !r.Update || r.AllowIPv6 || !slices.Equal(r.Rules, []string{want}) {
+			t.Fatal("unexpected live update")
+		}
+		a.rulesResult(true)
+	}
+	if a.Since != 123 || a.Status != "online" || a.UpdatingRules || !a.Pending || !slices.Equal(a.session.rules, a.Rules) {
+		t.Fatal("restarted session or lost pending IP mode")
+	}
+}
+
+func TestEditProfile(t *testing.T) {
+	var a App
+	file := filepath.Join(t.TempDir(), "settings.json")
+	a.load(file)
+	id := strings.Repeat("d", 48)
+	a.Settings = Settings{Selected: id, Auto: true, Rules: []string{"one.example"}, Profiles: []Profile{{id, "A", "VLESS", "example.net"}}}
+	a.session = &session{}
+	if err := a.action(request{Action: "edit", ID: id, Name: " B "}); err != nil {
+		t.Fatal(err)
+	}
+	if a.Selected != id || a.Profiles[0].Name != "B" || !a.Auto || len(a.Rules) != 1 {
+		t.Fatal("rename changed other settings")
+	}
+	if err := a.action(request{Action: "edit", ID: id, Name: "C", Value: "private"}); err != busy {
+		t.Fatal("accepted replacement during session")
+	}
+	a.session = nil
+	if err := a.action(request{Action: "edit", ID: id, Value: "private"}); err == nil {
+		t.Fatal("accepted invalid key")
+	}
+	if err := a.action(request{Action: "edit", ID: "wrong", Name: "C"}); err == nil {
+		t.Fatal("accepted stale selection")
+	}
+	var saved App
+	saved.load(file)
+	if saved.Selected != id || saved.Profiles[0].Name != "B" {
+		t.Fatal("invalid edit changed saved profile")
+	}
+}
 
 func TestModuleChangesWhileBusy(t *testing.T) {
 	for _, action := range []string{"installModule", "removeModule"} {

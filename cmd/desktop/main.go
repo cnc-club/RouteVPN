@@ -37,6 +37,8 @@ type State struct {
 	Status, Message string
 	Since           int64
 	Pending         bool
+	UpdatingRules   bool
+	RetryRules      bool
 	Login           bool
 	Monitoring      bool
 	ProfileTest     bool
@@ -57,18 +59,20 @@ type session struct {
 	conn      net.Conn
 	done      chan struct{}
 	rules     []string
+	sentRules []string
 	allowIPv6 bool
 	stopping  bool
 }
 type request struct {
-	Token, Action, Value, Name string
-	Rules                      []string
-	Port                       int
+	Token, Action, Value, Name, ID string
+	Rules                          []string
+	Port                           int
 }
 type reply struct {
-	State     State
-	Error     string
-	ErrorLine int
+	State       State
+	Error       string
+	ErrorLine   int
+	ProfileText string `json:",omitempty"`
 }
 
 var loginErr = errors.New("Система не разрешила запуск при входе. Проверьте настройки автозапуска.")
@@ -187,9 +191,52 @@ func (a *App) save(next Settings) error {
 	}
 	a.Settings = next
 	if a.session != nil {
-		a.Pending = !slices.Equal(next.Rules, a.session.rules) || next.AllowIPv6 != a.session.allowIPv6
+		a.updatePending()
 	}
 	return nil
+}
+
+func (a *App) updatePending() {
+	s := a.session
+	a.Pending = s != nil && (a.UpdatingRules || !slices.Equal(a.Rules, s.rules) || a.AllowIPv6 != s.allowIPv6)
+}
+
+// Keep one update in flight. Further edits are folded into the next one.
+// The agent receives the active address family even if a different one
+// is pending. Changing the family still requires an explicit restart.
+func (a *App) syncRules() error {
+	s := a.session
+	if s == nil || s.conn == nil || s.stopping || a.UpdatingRules {
+		return nil
+	}
+	if slices.Equal(a.Rules, s.rules) && !a.RetryRules {
+		return nil
+	}
+	if a.cancelCheck != nil {
+		a.cancelCheck()
+	}
+	s.sentRules = slices.Clone(a.Rules)
+	s.conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
+	err := json.NewEncoder(s.conn).Encode(tunnel.Request{Update: true, Rules: s.sentRules, AllowIPv6: s.allowIPv6})
+	a.UpdatingRules, a.RetryRules = err == nil, err != nil
+	a.updatePending()
+	if err != nil {
+		return errors.New("Список сохранён. Не удалось передать изменения сетевому модулю.")
+	}
+	return nil
+}
+
+func (a *App) rulesResult(ok bool) {
+	s := a.session
+	a.UpdatingRules, a.RetryRules = false, !ok
+	if ok {
+		s.rules = s.sentRules
+	}
+	s.sentRules = nil
+	a.updatePending()
+	if ok {
+		_ = a.syncRules()
+	}
 }
 func (a *App) profile(id string) int {
 	return slices.IndexFunc(a.Profiles, func(p Profile) bool { return p.ID == id })
@@ -280,9 +327,28 @@ func (a *App) action(q request) error {
 			a.cancelCheck()
 		}
 		return nil
-	case "add":
-		if a.session != nil {
+	case "add", "edit":
+		index := -1
+		if q.Action == "edit" {
+			index = a.profile(q.ID)
+			if index < 0 || q.ID != a.Selected {
+				return errors.New("Выберите профиль заново.")
+			}
+			if q.Value == "" {
+				name := tunnel.Name(q.Name)
+				if name == "" {
+					return errors.New("Введите название профиля.")
+				}
+				next.Profiles = slices.Clone(next.Profiles)
+				next.Profiles[index].Name = name
+				return a.save(next)
+			}
+		}
+		if a.session != nil || a.Monitoring {
 			return busy
+		}
+		if len(q.Value) > 65536 || strings.ContainsRune(q.Value, 0) {
+			return errors.New("Проверьте содержимое профиля. Максимальный размер 64 КБ.")
 		}
 		p, e := tunnel.Parse(q.Value)
 		if e != nil {
@@ -296,11 +362,24 @@ func (a *App) action(q request) error {
 		if e := putSecret(id, q.Value); e != nil {
 			return secretError
 		}
-		next.Profiles = append(slices.Clone(next.Profiles), Profile{id, name, p.Kind, p.Server})
+		item := Profile{id, name, p.Kind, p.Server}
+		next.Profiles = slices.Clone(next.Profiles)
+		if index < 0 {
+			next.Profiles = append(next.Profiles, item)
+		} else {
+			next.Profiles[index] = item
+		}
+		old := a.Settings
 		next.Selected = id
 		if e := a.save(next); e != nil {
 			deleteSecret(id)
 			return e
+		}
+		if index >= 0 && deleteSecret(q.ID) != nil {
+			if a.save(old) == nil {
+				_ = deleteSecret(id)
+			}
+			return secretError
 		}
 		a.Message = ""
 		return nil
@@ -347,6 +426,10 @@ func (a *App) action(q request) error {
 			return e
 		}
 		next.Rules = values
+		if err := a.save(next); err != nil {
+			return err
+		}
+		return a.syncRules()
 	case "connect":
 		return a.connect()
 	case "stop":
@@ -355,6 +438,12 @@ func (a *App) action(q request) error {
 	case "apply":
 		if a.session == nil || a.session.conn == nil || a.session.stopping {
 			return busy
+		}
+		if a.UpdatingRules {
+			return nil
+		}
+		if a.RetryRules || a.AllowIPv6 == a.session.allowIPv6 {
+			return a.syncRules()
 		}
 		if e := a.session.profile.ValidateMode(a.AllowIPv6); e != nil {
 			return e
@@ -388,7 +477,16 @@ func dispatch(input string) string {
 	app.Lock()
 	defer app.Unlock()
 	var r reply
-	if e := app.action(q); e != nil {
+	if q.Action == "profileText" {
+		// Never include key material in State or in polling responses.
+		if app.session != nil || app.Monitoring || q.ID != app.Selected || app.profile(q.ID) < 0 {
+			r.Error = busy.Error()
+		} else if value, e := readSecret(q.ID); e != nil {
+			r.Error = secretError.Error()
+		} else {
+			r.ProfileText = value
+		}
+	} else if e := app.action(q); e != nil {
 		r.Error = e.Error()
 		var problem *tunnel.RuleError
 		if errors.As(e, &problem) {
@@ -459,6 +557,7 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 			a.cancelCheck()
 		}
 		a.session = nil
+		a.UpdatingRules, a.RetryRules = false, false
 		a.Pending = false
 		a.Since = 0
 		a.Status = "off"
@@ -520,7 +619,9 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 	for sc.Scan() {
 		code := sc.Text()
 		a.Lock()
-		if !s.stopping && !a.connectionStatus(code) {
+		if !s.stopping && (code == "rules-ok" || code == "rules-error") {
+			a.rulesResult(code == "rules-ok")
+		} else if !s.stopping && !a.connectionStatus(code) {
 			switch code {
 			case "other":
 				message = "Обнаружен другой VPN. Отключите его и попробуйте снова."
