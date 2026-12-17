@@ -8,6 +8,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"routevpn/internal/tunnel"
 	"routevpn/mobile/engine"
 )
 
@@ -26,6 +27,18 @@ func parse(s *C.char) (engine.Config, bool) {
 //export RouteValidate
 func RouteValidate(s *C.char) C.int {
 	if _, ok := parse(s); ok {
+		return 1
+	}
+	return 0
+}
+
+//export RouteRulesValid
+func RouteRulesValid(s *C.char) C.int {
+	text := C.GoString(s)
+	if len(text) > 512*1024 {
+		return 0
+	}
+	if _, err := tunnel.Rules([]string{text}); err == nil {
 		return 1
 	}
 	return 0
@@ -58,6 +71,14 @@ func current(id C.ulonglong) *engine.Engine {
 		return nil
 	}
 	return session.active
+}
+
+//export RouteCheck
+func RouteCheck(id C.ulonglong) C.int {
+	if e := current(id); e != nil && e.CheckSite() {
+		return 1
+	}
+	return 0
 }
 
 //export RouteInput

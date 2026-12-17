@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -24,7 +25,10 @@ var ui string
 var nonce = control.Token()
 var app App
 
-type Profile struct{ ID, Name, Kind, Server string }
+type Profile struct {
+	ID, Name, Kind, Server string
+	Disabled               bool `json:",omitempty"`
+}
 type Settings struct {
 	Profiles  []Profile
 	Selected  string
@@ -34,16 +38,16 @@ type Settings struct {
 }
 type State struct {
 	Settings
-	Status, Message string
-	Since           int64
-	Pending         bool
-	UpdatingRules   bool
-	RetryRules      bool
-	Login           bool
-	Monitoring      bool
-	ProfileTest     bool
-	WindowsModule   string
-	Report          string
+	Status, Message, Attempt string
+	Since                    int64
+	Pending                  bool
+	UpdatingRules            bool
+	RetryRules               bool
+	Login                    bool
+	Monitoring               bool
+	ProfileTest              bool
+	WindowsModule            string
+	Report                   string
 }
 type App struct {
 	sync.Mutex
@@ -207,7 +211,7 @@ func (a *App) updatePending() {
 // is pending. Changing the family still requires an explicit restart.
 func (a *App) syncRules() error {
 	s := a.session
-	if s == nil || s.conn == nil || s.stopping || a.UpdatingRules {
+	if s == nil || s.conn == nil || s.stopping || a.Attempt != "" || a.UpdatingRules {
 		return nil
 	}
 	if slices.Equal(a.Rules, s.rules) && !a.RetryRules {
@@ -363,11 +367,12 @@ func (a *App) action(q request) error {
 		if e := putSecret(id, q.Value); e != nil {
 			return secretError
 		}
-		item := Profile{id, name, p.Kind, p.Server}
+		item := Profile{ID: id, Name: name, Kind: p.Kind, Server: p.Server}
 		next.Profiles = slices.Clone(next.Profiles)
 		if index < 0 {
 			next.Profiles = append(next.Profiles, item)
 		} else {
+			item.Disabled = next.Profiles[index].Disabled
 			next.Profiles[index] = item
 		}
 		old := a.Settings
@@ -381,6 +386,21 @@ func (a *App) action(q request) error {
 				_ = deleteSecret(id)
 			}
 			return secretError
+		}
+		a.Message = ""
+		return nil
+	case "active":
+		if a.session != nil {
+			return busy
+		}
+		i := a.profile(q.ID)
+		if i < 0 || q.ID != a.Selected || (q.Value != "yes" && q.Value != "no") {
+			return errors.New("Выберите профиль заново.")
+		}
+		next.Profiles = slices.Clone(a.Profiles)
+		next.Profiles[i].Disabled = q.Value == "no"
+		if err := a.save(next); err != nil {
+			return err
 		}
 		a.Message = ""
 		return nil
@@ -437,7 +457,7 @@ func (a *App) action(q request) error {
 		a.disconnect()
 		return nil
 	case "apply":
-		if a.session == nil || a.session.conn == nil || a.session.stopping {
+		if a.session == nil || a.session.conn == nil || a.session.stopping || a.Attempt != "" {
 			return busy
 		}
 		if a.UpdatingRules {
@@ -452,7 +472,7 @@ func (a *App) action(q request) error {
 		if a.cancelCheck != nil {
 			a.cancelCheck()
 		}
-		if e := a.session.send("", a.Rules, a.AllowIPv6); e != nil {
+		if e := a.session.send("", a.Rules, a.AllowIPv6, false); e != nil {
 			a.disconnect()
 			return control.Denied
 		}
@@ -506,11 +526,24 @@ func dispatch(input string) string {
 	return string(b)
 }
 
-func (s *session) send(raw string, rules []string, allowIPv6 bool) error {
+func (s *session) send(raw string, rules []string, allowIPv6, next bool) error {
 	s.allowIPv6 = allowIPv6
 	s.rules = slices.Clone(rules)
 	s.conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
-	return json.NewEncoder(s.conn).Encode(tunnel.Request{Profile: raw, Rules: rules, AllowIPv6: allowIPv6, Update: raw == ""})
+	return json.NewEncoder(s.conn).Encode(tunnel.Request{Profile: raw, Rules: rules, AllowIPv6: allowIPv6, Update: raw == "", Next: next})
+}
+
+func (a *App) activeProfiles() []Profile {
+	var candidates []Profile
+	if start := a.profile(a.Selected); start >= 0 {
+		for i := range a.Profiles {
+			p := a.Profiles[(start+i)%len(a.Profiles)]
+			if !p.Disabled {
+				candidates = append(candidates, p)
+			}
+		}
+	}
+	return candidates
 }
 
 func (a *App) connect() error {
@@ -523,13 +556,17 @@ func (a *App) connect() error {
 	if a.profile(a.Selected) < 0 {
 		return errors.New("Сначала добавьте профиль.")
 	}
+	candidates := a.activeProfiles()
+	if len(candidates) == 0 {
+		return errors.New("Включите хотя бы один профиль.")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{cancel: cancel, done: make(chan struct{}), rules: slices.Clone(a.Rules), allowIPv6: a.AllowIPv6}
 	a.session = s
 	a.Status = "authorizing"
 	a.Message = ""
 	a.Since = 0
-	go a.run(ctx, s, a.Selected)
+	go a.run(ctx, s, candidates)
 	return nil
 }
 func (a *App) disconnect() {
@@ -542,6 +579,7 @@ func (a *App) disconnect() {
 		a.cancelCheck()
 	}
 	a.Status = "stopping"
+	a.Attempt = ""
 	a.Message = ""
 	s.cancel()
 	if s.conn != nil {
@@ -552,7 +590,7 @@ func (a *App) disconnect() {
 	}
 }
 
-func (a *App) run(ctx context.Context, s *session, selected string) {
+func (a *App) run(ctx context.Context, s *session, candidates []Profile) {
 	message := "Сетевой модуль завершил работу. Подключитесь заново."
 	defer func() {
 		s.cancel()
@@ -569,6 +607,7 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 		a.Pending = false
 		a.Since = 0
 		a.Status = "off"
+		a.Attempt = ""
 		if !s.stopping {
 			a.Message = message
 		}
@@ -578,71 +617,134 @@ func (a *App) run(ctx context.Context, s *session, selected string) {
 		message = "Другой VPN уже управляет маршрутами. Отключите его перед запуском RouteVPN."
 		return
 	}
-	if ctx.Err() != nil {
-		return
-	}
-	raw, e := readSecret(selected)
-	if e != nil {
-		message = secretError.Error()
-		return
-	}
-	p, e := tunnel.Parse(raw)
-	if e != nil {
-		message = e.Error()
-		return
-	}
-	// Keep just the address for mode validation. The worker retains the
-	// profile until disconnect, including while applying new rules.
-	s.profile = tunnel.Profile{Server: p.Server}
-	if e := s.profile.ValidateMode(s.allowIPv6); e != nil {
-		message = e.Error()
-		return
-	}
-	if ctx.Err() != nil {
-		return
-	}
-	conn, e := control.Open(ctx)
-	if e != nil {
-		message = e.Error()
-		return
-	}
-	a.Lock()
-	s.conn = conn
-	if s.stopping {
-		a.Unlock()
-		return
-	}
-	if e := s.profile.ValidateMode(a.AllowIPv6); e != nil {
-		message = e.Error()
-		a.Unlock()
-		return
-	}
-	e = s.send(raw, a.Rules, a.AllowIPv6)
-	a.Pending = false
-	a.Unlock()
-	if e != nil {
-		return
-	}
-	sc := bufio.NewScanner(conn)
-	for sc.Scan() {
-		code := sc.Text()
+	message = a.runProfiles(ctx, s, candidates, readSecret, control.Open)
+}
+
+const exhausted = "За два круга подключиться не удалось. VPN выключен."
+
+// Candidates contain only metadata. Open secrets per attempt and keep one
+// authenticated agent connection until the user disconnects or all tries fail.
+func (a *App) runProfiles(ctx context.Context, s *session, candidates []Profile,
+	secret func(string) (string, error), open func(context.Context) (net.Conn, error)) string {
+	const lost = "Сетевой модуль завершил работу. Подключитесь заново."
+	var sc *bufio.Scanner
+	var last string
+	unreadable := make(map[string]bool)
+attempts:
+	for i := 0; i < 2*len(candidates); i++ {
+		p := candidates[i%len(candidates)]
 		a.Lock()
-		if !s.stopping && (code == "rules-ok" || code == "rules-error") {
-			a.rulesResult(code == "rules-ok")
-		} else if !s.stopping && !a.connectionStatus(code) {
-			switch code {
-			case "other":
-				message = "Обнаружен другой VPN. Отключите его и попробуйте снова."
-			case "damaged":
-				message = control.Damaged.Error()
-			case "invalid":
-				message = "Ядро отклонило параметры подключения. Проверьте профиль VPN."
-			case "failed":
-				message = "Туннель не запустился. Отключите другие VPN и повторите подключение."
-			}
+		if s.stopping || ctx.Err() != nil {
+			a.Unlock()
+			return ""
 		}
+		a.Attempt = fmt.Sprintf("Круг %d/2 · %d из %d · %s", i/len(candidates)+1, i%len(candidates)+1, len(candidates), p.Name)
+		allow := s.allowIPv6
 		a.Unlock()
+
+		// A denied Keychain prompt should not reappear in the second round.
+		if unreadable[p.ID] {
+			last = secretError.Error()
+			continue
+		}
+		raw, err := secret(p.ID)
+		if err != nil {
+			unreadable[p.ID] = true
+			last = secretError.Error()
+			continue
+		}
+		parsed, err := tunnel.Parse(raw)
+		if err == nil {
+			err = parsed.ValidateMode(allow)
+		}
+		if err != nil {
+			last = err.Error()
+			continue
+		}
+		if ctx.Err() != nil {
+			return ""
+		}
+		next := sc != nil
+		if !next {
+			conn, err := open(ctx)
+			if err != nil {
+				return err.Error()
+			}
+			a.Lock()
+			s.conn = conn
+			a.Unlock()
+			sc = bufio.NewScanner(conn)
+		}
+		a.Lock()
+		if s.stopping || ctx.Err() != nil {
+			a.Unlock()
+			return ""
+		}
+		s.profile = tunnel.Profile{Server: parsed.Server}
+		err = s.send(raw, a.Rules, allow, next)
+		a.updatePending()
+		a.Unlock()
+		if err != nil {
+			return lost
+		}
+
+		accepted := false
+		for sc.Scan() {
+			code := sc.Text()
+			a.Lock()
+			if s.stopping {
+				a.Unlock()
+				continue
+			}
+			if !accepted && strings.HasPrefix(code, "next-") {
+				a.Unlock()
+				switch code {
+				case "next-conflict":
+					last = "Проверьте системные маршруты и другие VPN."
+				case "next-invalid":
+					last = "Проверьте параметры профиля."
+				case "next-failed":
+					last = "Сетевой модуль не смог запустить туннель."
+				default:
+					last = "Нет ответа от example.org через VPN."
+				}
+				continue attempts
+			}
+			if code == "online" && !accepted {
+				accepted = true
+				a.Attempt = ""
+				if a.Selected != p.ID {
+					settings := a.Settings
+					settings.Selected = p.ID
+					if err := a.save(settings); err != nil {
+						a.Unlock()
+						return err.Error()
+					}
+				}
+				_ = a.syncRules()
+			}
+			if code == "rules-ok" || code == "rules-error" {
+				a.rulesResult(code == "rules-ok")
+			} else if !a.connectionStatus(code) {
+				a.Unlock()
+				switch code {
+				case "other":
+					return "Обнаружен другой VPN. Отключите его и попробуйте снова."
+				case "damaged":
+					return control.Damaged.Error()
+				case "invalid":
+					return "Ядро отклонило параметры подключения. Проверьте профиль VPN."
+				case "failed":
+					return "Туннель не запустился. Отключите другие VPN и повторите подключение."
+				default:
+					return lost
+				}
+			}
+			a.Unlock()
+		}
+		return lost
 	}
+	return strings.TrimSpace(exhausted + " " + last)
 }
 
 func profileReport(code string) string {

@@ -43,6 +43,8 @@ func (c Config) Validate() error {
 type Engine struct {
 	device   *packetDevice
 	instance *box.Box
+	dns      adapter.DNSRouter
+	inside   adapter.DNSTransport
 	live     *tunnel.LiveRules
 	dir      string
 	mu       sync.Mutex
@@ -90,6 +92,15 @@ func (e *Engine) boot(data []byte) error {
 	e.instance, err = box.New(box.Options{Context: ctx, Options: options})
 	if err != nil {
 		return err
+	}
+	e.dns = service.FromContext[adapter.DNSRouter](ctx)
+	transports := service.FromContext[adapter.DNSTransportManager](ctx)
+	if transports == nil || e.dns == nil {
+		return errors.New("missing DNS service")
+	}
+	e.inside, _ = transports.Transport("inside")
+	if e.inside == nil {
+		return errors.New("missing tunnel DNS")
 	}
 	return e.instance.Start()
 }

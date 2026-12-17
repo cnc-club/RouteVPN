@@ -40,6 +40,18 @@ public class RouteVPNTest {
         @Implementation protected static JSONObject read(Context ctx) { return settings; }
         @Implementation protected static void save(Context ctx, JSONObject next) { settings = next; }
     }
+    @Implements(android.net.VpnService.Builder.class)
+    public static class FakeBuilder {
+        static ParcelFileDescriptor tun;
+        @RealObject android.net.VpnService.Builder builder;
+        // Android's numeric InetAddress extensions are absent on the host JDK.
+        @Implementation protected android.net.VpnService.Builder addAddress(String address,int prefix) { return builder; }
+        @Implementation protected android.net.VpnService.Builder addRoute(String address,int prefix) { return builder; }
+        @Implementation protected android.net.VpnService.Builder addDnsServer(String address) { return builder; }
+        @Implementation protected android.net.VpnService.Builder addDisallowedApplication(String name) { return builder; }
+        @Implementation protected ParcelFileDescriptor establish() { return tun; }
+    }
+
     private Application app;
     @Before public void setup() throws Exception {
         app = RuntimeEnvironment.getApplication();
@@ -49,6 +61,53 @@ public class RouteVPNTest {
         RouteService.status = "VPN выключен";
         FakeStore.settings = new JSONObject().put("Name","Стокгольм")
                 .put("Profile",PROFILE).put("Rules","example.org\nwiki.example.org\n*.example.net\n192.0.2.14\n198.51.100.0/24");
+    }
+
+    @Test public void twoRoundsOrStopAtFirstSuccess() throws Exception {
+        JSONObject data = Profiles.open(FakeStore.settings);
+        String a = data.getString("Selected");
+        String b = Profiles.put(data,null,"B",PROFILE+"#b",true);
+        String c = Profiles.put(data,null,"C",PROFILE+"#c",false);
+        assertEquals(Arrays.asList(b,c,a),Profiles.active(data));
+        Profiles.find(data,b).put("Disabled",true);
+        Profiles.put(data,b,"B2",PROFILE+"#edited",false);
+        List<String> ids = Profiles.active(Profiles.open(data));
+        assertEquals(Arrays.asList(c,a),ids);
+        List<String> calls = new ArrayList<>();
+        RouteService.Session s = new RouteService.Session();
+        assertNull(s.connect(ids,(id,r,i,n) -> { calls.add(r+id); return false; }));
+        assertEquals(Arrays.asList("1"+c,"1"+a,"2"+c,"2"+a),calls);
+        calls.clear();
+        assertEquals(c,s.connect(ids,(id,r,i,n) -> { calls.add(id); return r==2; }));
+        assertEquals(Arrays.asList(c,a,c),calls);
+        calls.clear();
+        assertNull(s.connect(ids,(id,r,i,n) -> { calls.add(id); s.close(); return true; }));
+        assertEquals(Collections.singletonList(c),calls);
+    }
+
+    @Test public void profileSwitchPersistsAndPreventsEmptyStart() throws Exception {
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        ((Button)ReflectionHelpers.getField(a,"edit")).performClick();
+        LinearLayout rows = ReflectionHelpers.getField(a,"profileRows");
+        LinearLayout row = (LinearLayout)rows.getChildAt(0);
+        Switch toggle = (Switch)row.getChildAt(2);
+        assertTrue(toggle.isChecked());
+        toggle.performClick();
+        idle(a);
+        assertTrue(Profiles.active(Profiles.open(FakeStore.settings)).isEmpty());
+        MainActivity b = Robolectric.buildActivity(MainActivity.class).setup().get();
+        ((Button)ReflectionHelpers.getField(b,"connect")).performClick();
+        idle(b);
+        assertEquals(RouteService.NO_ACTIVE,((TextView)ReflectionHelpers.getField(b,"note")).getText().toString());
+        assertNull(shadowOf(app).getNextStartedService());
+    }
+
+    @Test public void realWorkerRejectsUnreachableVPN() throws Exception {
+        Core core = new Core(app,"connect");
+        try {
+            // example.org is explicitly bypassed in these settings.
+            assertFalse(core.connect(FakeStore.settings));
+        } finally { core.stop(); }
     }
 
     @Test public void realWorkerAndLargeResponse() throws Exception {
@@ -70,6 +129,33 @@ public class RouteVPNTest {
         core.config(FakeStore.settings);
         assertArrayEquals(new byte[]{1},core.receive());
         return core;
+    }
+
+    @Test @Config(shadows={FakeBuilder.class,FakeStore.class})
+    public void failureAfterAllCandidatesClosesDevice() throws Exception {
+        RouteService service = Robolectric.buildService(RouteService.class).create().get();
+        JSONObject settings = Profiles.open(FakeStore.settings);
+        Profiles.put(settings,null,"Второй",PROFILE+"#second",true);
+        FakeStore.settings = settings;
+        String selected = settings.getString("Selected");
+        ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+        FakeBuilder.tun = pipe[0];
+        FileDescriptor fd = pipe[0].getFileDescriptor();
+        try {
+            service.onStartCommand(new Intent(app,RouteService.class),0,1);
+            for (int i=0;i<800 && RouteService.active;i++) {
+                shadowOf(Looper.getMainLooper()).idle();
+                Thread.sleep(10);
+            }
+            assertEquals(RouteService.EXHAUSTED,RouteService.status);
+            assertFalse(fd.valid());
+            assertFalse(RouteService.ready);
+            assertFalse(RouteService.active);
+            assertEquals(selected,FakeStore.settings.getString("Selected"));
+        } finally {
+            service.onDestroy();
+            pipe[1].close();
+        }
     }
 
     @Test public void immediateStopEvenWhileBound() throws Exception {

@@ -13,6 +13,11 @@ import NetworkExtension
     private var providerID: String { (Bundle.main.bundleIdentifier ?? "") + ".tunnel" }
 
     var running: Bool { ![.invalid, .disconnected].contains(status) }
+    var starting: Bool { running && status != .connected }
+    var profileName: String {
+        guard let selected = library.selected else { return "VLESS или WireGuard" }
+        return selected.active ? selected.name : selected.name + " · выкл."
+    }
     var statusLabel: String {
         switch status {
         case .connected: return "Туннель включён"
@@ -37,13 +42,31 @@ import NetworkExtension
         } catch { notice = error.localizedDescription }
     }
 
-    func refresh() { status = manager?.connection.status ?? .disconnected }
+    func refresh() {
+        let previous = status
+        status = manager?.connection.status ?? .disconnected
+        guard loaded, status == .connected || !running else { return }
+        if previous != status, let saved = try? ProfileLibrary.load() {
+            library = saved
+        }
+        if !running && library.exhausted == true { notice = Failure.exhausted.localizedDescription }
+    }
 
     private func commit(_ next: ProfileLibrary) throws {
         guard loaded else { throw Failure.storage }
+        var next = next
+        next.exhausted = nil
         try next.save()
         library = next
         notice = ""
+    }
+
+    func setActive(_ id: UUID, _ value: Bool) throws {
+        refresh()
+        guard !busy, !running else { throw Failure.running }
+        var next = library
+        try next.setActive(id, value)
+        try commit(next)
     }
 
     func choose(_ id: UUID) throws {
@@ -57,7 +80,7 @@ import NetworkExtension
     func saveProfile(_ entry: SavedProfile) throws {
         refresh()
         let editing = library.profiles.contains { $0.id == entry.id }
-        guard !busy, !editing || !running else { throw Failure.running }
+        guard !busy, !starting, !editing || !running else { throw Failure.running }
         var next = library
         try next.put(entry, choose: !editing && !running)
         try commit(next)
@@ -80,10 +103,10 @@ import NetworkExtension
     }
 
     private func commitRules() throws {
+        guard !starting, library.selected != nil,
+              !rules.contains("\0"), rules.withCString({ RouteRulesValid($0) }) == 1 else { throw Failure.invalid }
         var next = library
         next.rules = rules
-        guard let chosen = next.selected else { throw Failure.invalid }
-        try next.connection(for: chosen).validate()
         try commit(next)
     }
 
@@ -98,6 +121,7 @@ import NetworkExtension
         busy = true
         defer { busy = false }
         do {
+            guard !library.attempts.isEmpty else { throw Failure.inactive }
             try commitRules()
             let vpn = manager ?? NETunnelProviderManager()
             manager = vpn
@@ -149,7 +173,7 @@ private enum ProfilePage { case list, manual, scanner }
                         HStack {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(model.statusLabel).font(.title2.bold())
-                                Text(model.library.selected?.name ?? "VLESS или WireGuard")
+                                Text(model.profileName)
                                     .font(.subheadline).lineLimit(2).opacity(0.85)
                             }
                             Spacer()
@@ -158,7 +182,7 @@ private enum ProfilePage { case list, manual, scanner }
                             } label: {
                                 if model.library.selected == nil { Label("QR-код", systemImage: "qrcode.viewfinder") }
                                 else { Label("Профили", systemImage: "chevron.down") }
-                            }.buttonStyle(.bordered).disabled(model.busy)
+                            }.buttonStyle(.bordered).disabled(model.busy || model.starting)
                         }
                         Button {
                             if model.library.selected == nil && !model.running { modal = .manual }
@@ -181,7 +205,7 @@ private enum ProfilePage { case list, manual, scanner }
                                 .frame(minHeight: 140).autocorrectionDisabled()
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.25)))
                             Button("Сохранить изменения") { model.saveRules() }
-                                .buttonStyle(.borderedProminent).disabled(model.busy || model.library.selected == nil)
+                                .buttonStyle(.borderedProminent).disabled(model.busy || model.starting || model.library.selected == nil)
                         }.padding(6)
                     }
                 }.padding(18)
@@ -247,9 +271,12 @@ private struct ProfileSheet: View {
             Section {
                 Button { edit(SavedProfile()) } label: { Label("Добавить вручную", systemImage: "plus") }
                 Button { page = .scanner } label: { Label("Сканировать QR-код", systemImage: "qrcode.viewfinder") }
-            }
+            }.disabled(model.busy || model.starting)
             if model.running {
-                Text("Профиль можно добавить сейчас. Для переключения или изменения отключите VPN.")
+                Text("Для переключения или изменения профиля отключите VPN.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                Text("Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             ForEach(model.library.profiles) { item in
@@ -267,6 +294,13 @@ private struct ProfileSheet: View {
                             Spacer()
                         }.contentShape(Rectangle())
                     }
+                    Toggle("Пробовать профиль \(item.name)", isOn: Binding(
+                        get: { item.active },
+                        set: { value in
+                            do { try model.setActive(item.id, value); errorText = "" }
+                            catch { errorText = error.localizedDescription }
+                        }
+                    )).labelsHidden().toggleStyle(.switch)
                     Button { edit(item) } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
                         .accessibilityLabel("Изменить профиль \(item.name)")
                 }.buttonStyle(.borderless).disabled(model.running || model.busy)

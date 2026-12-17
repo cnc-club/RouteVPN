@@ -53,6 +53,15 @@ final class Core {
         input.readFully(data);
         return data;
     }
+    boolean connect(JSONObject config) throws IOException {
+        // Also bound startup if the worker stalls before opening the HTTPS request.
+        ScheduledFuture<?> timeout = killAfter(20);
+        try {
+            config(config);
+            byte[] response = receive();
+            return response.length == 1 && response[0] == 1;
+        } finally { timeout.cancel(false); }
+    }
     static boolean validate(Context ctx,JSONObject config) throws Exception {
         Core core = new Core(ctx, "check");
         ScheduledFuture<?> timeout = core.killAfter(10);

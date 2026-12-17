@@ -44,8 +44,9 @@ func main() {
 	serve(conn, core)
 }
 
-// The first message establishes one profile. Subsequent messages can only
-// change its routing rules and address family. An empty object disconnects.
+// Rule updates reuse the current profile. A new profile needs an explicit
+// Next request, accepted by serve only after the previous worker has exited.
+// An empty object disconnects and cancels the current attempt.
 func readRequests(c io.Reader, requests chan<- tunnel.Request, done <-chan struct{}) {
 	defer close(requests)
 	var profile string
@@ -56,9 +57,9 @@ func readRequests(c io.Reader, requests chan<- tunnel.Request, done <-chan struc
 		if json.Unmarshal(s.Bytes(), &r) != nil {
 			return
 		}
-		if r.Update && r.Profile == "" && profile != "" {
+		if r.Update && !r.Next && r.Profile == "" && profile != "" {
 			r.Profile = profile
-		} else if !r.Update && r.Profile != "" && profile == "" {
+		} else if !r.Update && r.Profile != "" && r.Next == (profile != "") {
 			profile = r.Profile
 		} else {
 			return
@@ -75,7 +76,12 @@ func serve(c net.Conn, core string) {
 	requests := make(chan tunnel.Request, 1)
 	done := make(chan struct{})
 	defer close(done)
-	go readRequests(c, requests, done)
+	session, cancelSession := context.WithCancel(context.Background())
+	defer cancelSession()
+	go func() {
+		defer cancelSession()
+		readRequests(c, requests, done)
+	}()
 	status := func(code string) bool {
 		c.SetWriteDeadline(time.Now().Add(3 * time.Second))
 		_, e := fmt.Fprintln(c, code)
@@ -98,8 +104,28 @@ func serve(c net.Conn, core string) {
 		status("invalid")
 		return
 	}
+	testing := true
+	// Ask only for the next candidate, keeping one authorization for the
+	// entire connection. No TUN or network check survives between attempts.
+	nextProfile := func(code string) bool {
+		if !status(code) {
+			return false
+		}
+		c.SetReadDeadline(time.Now().Add(2 * time.Minute))
+		next, open := <-requests
+		c.SetReadDeadline(time.Time{})
+		if !open || !next.Next || next.Update {
+			return false
+		}
+		if live.Update(next.Rules) != nil {
+			status("invalid")
+			return false
+		}
+		req = next
+		return true
+	}
 	failures := 0
-	for {
+	for session.Err() == nil {
 		if tunnel.OtherTunnel() {
 			status("other")
 			return
@@ -113,16 +139,23 @@ func serve(c net.Conn, core string) {
 			return
 		}
 		cfg, e := live.Build(req, probe)
-		if e != nil {
-			status("invalid")
+		if e == nil {
+			checkCtx, cancel := context.WithTimeout(session, 10*time.Second)
+			check := exec.CommandContext(checkCtx, core, "check", "-c", "stdin")
+			check.Stdin = bytes.NewReader(cfg)
+			e = check.Run()
+			cancel()
+		}
+		if session.Err() != nil {
 			return
 		}
-		checkCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		check := exec.CommandContext(checkCtx, core, "check", "-c", "stdin")
-		check.Stdin = bytes.NewReader(cfg)
-		e = check.Run()
-		cancel()
 		if e != nil {
+			if testing {
+				if nextProfile("next-invalid") {
+					continue
+				}
+				return
+			}
 			status("invalid")
 			return
 		}
@@ -137,15 +170,20 @@ func serve(c net.Conn, core string) {
 		}
 		exit := make(chan struct{})
 		go func() { cmd.Wait(); close(exit) }()
-		ctx, stopProbe := context.WithCancel(context.Background())
+		ctx, stopProbe := context.WithCancel(session)
 		results := make(chan string)
-		go monitor(ctx, probe, signals, results)
+		go monitor(ctx, probe, signals, results, testing)
+		retryCode := "next-failed"
 		apply := false
 		crashed := false
 	loop:
 		for {
 			select {
 			case next, open := <-requests:
+				if open && (testing || !next.Update) {
+					ok = false
+					break loop
+				}
 				if open {
 					if err := live.Update(next.Rules); err != nil {
 						_ = live.Update(req.Rules)
@@ -172,7 +210,12 @@ func serve(c net.Conn, core string) {
 				crashed = true
 				break loop
 			case code := <-results:
+				if testing && code != "online" {
+					retryCode = "next-" + code
+					break loop
+				}
 				if code == "online" {
+					testing = false
 					failures = 0
 				}
 				if !status(code) {
@@ -191,8 +234,14 @@ func serve(c net.Conn, core string) {
 				<-exit
 			}
 		}
-		if !ok {
+		if !ok || session.Err() != nil {
 			status("stopped")
+			return
+		}
+		if testing {
+			if nextProfile(retryCode) {
+				continue
+			}
 			return
 		}
 		if apply {
@@ -208,7 +257,7 @@ func serve(c net.Conn, core string) {
 		}
 		select {
 		case next, open := <-requests:
-			if !open {
+			if !open || !next.Update {
 				return
 			}
 			if live.Update(next.Rules) != nil {
@@ -233,7 +282,7 @@ func newProbe() (tunnel.Probe, error) {
 	return tunnel.Probe{Port: listener.Addr().(*net.TCPAddr).Port, Password: control.Token()}, nil
 }
 
-func monitor(ctx context.Context, probe tunnel.Probe, signals *coreSignals, results chan<- string) {
+func monitor(ctx context.Context, probe tunnel.Probe, signals *coreSignals, results chan<- string, testing bool) {
 	client := probeClient(probe)
 	delay := 900 * time.Millisecond
 	for {
@@ -242,7 +291,17 @@ func monitor(ctx context.Context, probe tunnel.Probe, signals *coreSignals, resu
 			return
 		case <-time.After(delay):
 		}
-		code := signals.explain(checkVPN(ctx, client))
+		var code string
+		if testing {
+			testing = false
+			if tunnel.CheckSite(ctx, client.Transport) {
+				code = "online"
+			} else {
+				code = "offline"
+			}
+		} else {
+			code = signals.explain(checkVPN(ctx, client))
+		}
 		if code == "online" && !tunnel.SampleRoutes() {
 			code = "conflict"
 		}

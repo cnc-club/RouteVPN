@@ -15,6 +15,7 @@ const fake6 = "2001:2::/48"
 type Request struct {
 	Profile   string
 	Update    bool
+	Next      bool
 	Rules     []string
 	AllowIPv6 bool
 }

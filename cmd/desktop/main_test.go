@@ -61,7 +61,7 @@ func TestEditProfile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "settings.json")
 	a.load(file)
 	id := strings.Repeat("d", 48)
-	a.Settings = Settings{Selected: id, Auto: true, Rules: []string{"one.example"}, Profiles: []Profile{{id, "A", "VLESS", "example.net"}}}
+	a.Settings = Settings{Selected: id, Auto: true, Rules: []string{"one.example"}, Profiles: []Profile{{ID: id, Name: "A", Kind: "VLESS", Server: "example.net"}}}
 	a.session = &session{}
 	if err := a.action(request{Action: "edit", ID: id, Name: " B "}); err != nil {
 		t.Fatal(err)

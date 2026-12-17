@@ -64,7 +64,7 @@ func main() {
 		_ = send([]byte{1})
 		return
 	}
-	if os.Args[1] != "run" {
+	if os.Args[1] != "run" && os.Args[1] != "connect" {
 		return
 	}
 	e, err := engine.Start(c, os.Getenv("TMPDIR"))
@@ -73,6 +73,10 @@ func main() {
 		return
 	}
 	defer e.Close()
+	if os.Args[1] == "connect" && !e.CheckSite() {
+		_ = send([]byte{6})
+		return
+	}
 	if send([]byte{1}) != nil {
 		return
 	}

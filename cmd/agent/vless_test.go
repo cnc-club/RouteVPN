@@ -64,6 +64,10 @@ func testVLESSHealth(t *testing.T, core string, native, brokenDNS bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	site := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host == "example.org" {
+			fmt.Fprint(w, "local VPN fixture")
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer site.Close()
@@ -126,7 +130,7 @@ func testVLESSHealth(t *testing.T, core string, native, brokenDNS bool) {
 		if brokenDNS {
 			s["predefined"] = object{"cp.cloudflare.com": "2001:db8::10", "www.gstatic.com": "2001:db8::11"}
 		} else {
-			s["predefined"] = object{"cp.cloudflare.com": "192.0.2.10", "www.gstatic.com": "192.0.2.11", "device.test": "192.0.2.12"}
+			s["predefined"] = object{"example.org": "192.0.2.15", "cp.cloudflare.com": "192.0.2.10", "www.gstatic.com": "192.0.2.11", "device.test": "192.0.2.12"}
 		}
 	}
 	config, err = json.Marshal(cfg)
@@ -172,6 +176,9 @@ func testVLESSHealth(t *testing.T, core string, native, brokenDNS bool) {
 	}
 	health := probeClient(probe)
 	health.Transport.(*http.Transport).TLSClientConfig = trust
+	if got := tunnel.CheckSite(ctx, health.Transport); got == brokenDNS {
+		t.Fatalf("startup site via local VLESS = %v, DNS broken = %v", got, brokenDNS)
+	}
 	want := "online"
 	if brokenDNS {
 		want = "offline-names"

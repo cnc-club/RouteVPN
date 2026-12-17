@@ -9,8 +9,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         lifecycle.async {
             do {
-                let profile = try Profile.load()
-                let json = try profile.encoded()
+                let library = try ProfileLibrary.load()
+                let attempts = library.attempts
+                guard !attempts.isEmpty else { throw Failure.inactive }
                 let token = UUID()
                 self.generation = token
                 let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
@@ -30,17 +31,60 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                             completionHandler(error ?? Failure.tunnel)
                             return
                         }
-                        let id = json.withCString { raw in
-                            NSTemporaryDirectory().withCString { cache in RouteStart(raw, cache) }
-                        }
-                        guard id != 0 else { completionHandler(Failure.tunnel); return }
-                        self.handle = id
-                        self.receive(id)
-                        self.deliver(id)
-                        completionHandler(nil)
+                        self.tryNext(library, attempts[...], token, completionHandler)
                     }
                 }
             } catch { completionHandler(error) }
+        }
+    }
+
+    // Only the HTTPS check blocks. Leave the lifecycle queue free so disconnect
+    // can close the current engine and invalidate pending callbacks immediately.
+    private func tryNext(_ library: ProfileLibrary, _ remaining: ArraySlice<SavedProfile>,
+                         _ token: UUID, _ completion: @escaping (Error?) -> Void) {
+        guard generation == token else { completion(Failure.tunnel); return }
+        guard let entry = remaining.first else {
+            if var latest = try? ProfileLibrary.load() {
+                latest.exhausted = true
+                try? latest.save()
+            }
+            completion(Failure.exhausted)
+            return
+        }
+        let json = (try? library.connection(for: entry).encoded()) ?? ""
+        let id = json.withCString { raw in
+            NSTemporaryDirectory().withCString { cache in RouteStart(raw, cache) }
+        }
+        handle = id
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ok = id != 0 && RouteCheck(id) == 1
+            self.lifecycle.async {
+                guard self.generation == token, self.handle == id else {
+                    completion(Failure.tunnel)
+                    return
+                }
+                if !ok {
+                    if id != 0 { RouteStop(id) }
+                    self.handle = 0
+                    self.tryNext(library, remaining.dropFirst(), token, completion)
+                    return
+                }
+                do {
+                    if library.selectedID != entry.id || library.exhausted == true {
+                        var latest = try ProfileLibrary.load()
+                        try latest.select(entry.id)
+                        latest.exhausted = nil
+                        try latest.save()
+                    }
+                    self.receive(id)
+                    self.deliver(id)
+                    completion(nil)
+                } catch {
+                    RouteStop(id)
+                    self.handle = 0
+                    completion(error)
+                }
+            }
         }
     }
 

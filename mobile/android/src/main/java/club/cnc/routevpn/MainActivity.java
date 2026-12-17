@@ -18,6 +18,7 @@ import android.widget.*;
 import java.util.*;
 import java.util.function.Consumer;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
@@ -40,6 +41,7 @@ public final class MainActivity extends Activity {
     private AddressInput address, rules;
     private Switch ipv4;
     private boolean busy, loaded;
+    private long selectionVersion = RouteService.selectionVersion;
     private int shown = PAGE_SIZE;
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -390,16 +392,27 @@ public final class MainActivity extends Activity {
     }
     private void render() {
         boolean on = RouteService.active;
+        if (loaded && selectionVersion != RouteService.selectionVersion) {
+            selectionVersion = RouteService.selectionVersion;
+            if (Profiles.find(settings,RouteService.winner)!=null) {
+                try { Profiles.select(settings,RouteService.winner); }
+                catch (JSONException ignored) {}
+                if (profiles.getVisibility()==View.VISIBLE) refreshProfiles();
+            }
+        }
         JSONObject selected = loaded ? Profiles.selected(settings) : null;
+        JSONObject checking = loaded ? Profiles.find(settings,RouteService.checkingID) : null;
+        if (checking != null) selected = checking;
         boolean exists = selected!=null;
         status.setText(RouteService.status);
-        profile.setText(exists ? selected.optString("Name","Мой профиль") : "VLESS или WireGuard");
+        String label = exists ? selected.optString("Name","Мой профиль") : "VLESS или WireGuard";
+        profile.setText(exists && !on && selected.optBoolean("Disabled") ? label+" · выкл." : label);
         connect.setText(on ? "Отключить" : exists ? "Подключить" : "Добавить профиль");
         enabled(connect,on || loaded && !busy);
         edit.setText(exists ? "Профили" : "QR-код");
-        enabled(edit,loaded && !busy);
-        enabled(scan,loaded && !busy);
-        enabled(manual,loaded && !busy);
+        enabled(edit,canChange());
+        enabled(scan,canChange());
+        enabled(manual,canChange());
         if (loaded && profiles.getVisibility()==View.VISIBLE && profilePanelActive!=on) refreshProfiles();
         if (loaded && !busy) ipv4.setChecked(!settings.optBoolean("AllowIPv6"));
         enabled(ipv4,!on && loaded && !busy);
@@ -482,7 +495,7 @@ public final class MainActivity extends Activity {
         profilePanelActive = RouteService.active;
         profileHint.setText(profilePanelActive
                 ? "Профиль можно добавить сейчас. Для переключения или изменения отключите VPN."
-                : "Нажмите на профиль, чтобы выбрать его. Список «Без VPN» общий для всех профилей.");
+                : "Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз.");
         profileRows.removeAllViews();
         JSONArray items = settings.optJSONArray("Profiles");
         if (items.length()==0) text(profileRows,"Добавьте VLESS или WireGuard",16,GRAY);
@@ -517,6 +530,18 @@ public final class MainActivity extends Activity {
                 if (busy || RouteService.active) return;
                 if (chosen) closeProfiles();
                 else store(next -> Profiles.select(next,id),this::closeProfiles,false);
+            });
+            Switch active = new Switch(this);
+            active.setChecked(!entry.optBoolean("Disabled"));
+            active.setContentDescription("Пробовать профиль "+name);
+            enabled(active,!profilePanelActive);
+            LinearLayout.LayoutParams toggleSize = size(AUTO,48,0);
+            toggleSize.setMarginEnd(dp(10));
+            line.addView(active,toggleSize);
+            active.setOnClickListener(v -> {
+                if (busy || RouteService.active) { active.setChecked(!entry.optBoolean("Disabled")); return; }
+                boolean disabled = !active.isChecked();
+                store(next -> Profiles.find(next,id).put("Disabled",disabled),this::refreshProfiles,false);
             });
             Button change = button(line,"Изменить",PALE,BLUE,v -> editProfile(id,""));
             change.setContentDescription("Изменить профиль "+name);
@@ -554,7 +579,7 @@ public final class MainActivity extends Activity {
                 }).show();
     }
     private void editProfile(String id,String scanned) {
-        if (!loaded || busy || (id!=null && RouteService.active)) return;
+        if (!canChange() || (id!=null && RouteService.active)) return;
         JSONObject entry = id==null ? null : Profiles.find(settings,id);
         if (id!=null && entry==null) return;
         ScrollView scroll = new ScrollView(this);
@@ -593,7 +618,7 @@ public final class MainActivity extends Activity {
             remove.setOnClickListener(v -> deleteProfile(id,dialog));
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            if (busy || (id!=null && RouteService.active)) return;
+            if (!canChange() || (id!=null && RouteService.active)) return;
             String raw = secret.getText().toString().trim();
             String label = name.getText().toString().trim();
             if (raw.isEmpty()) { toast("Введите профиль"); return; }
@@ -622,7 +647,10 @@ public final class MainActivity extends Activity {
             return;
         }
         if (Profiles.selected(settings)==null) { editProfile(null,""); return; }
-        store(next -> validate(next,next.optString("Selected")),null,true);
+        if (Profiles.active(settings).isEmpty()) { error(RouteService.NO_ACTIVE); return; }
+        // Persist stable IDs when upgrading from single-profile settings.
+        // Each candidate is validated by its worker, including the IPv4 mode.
+        store(next -> {},null,true);
     }
     private interface Change { void apply(JSONObject next) throws Exception; }
     private void store(Change change, Runnable complete, boolean start) {
@@ -635,7 +663,7 @@ public final class MainActivity extends Activity {
             try {
                 JSONObject next = new JSONObject(settings.toString());
                 change.apply(next);
-                if (!start) Store.save(this,next);
+                Store.save(this,next);
                 runOnUiThread(() -> {
                     busy = false;
                     settings = next;
@@ -661,6 +689,7 @@ public final class MainActivity extends Activity {
         address.setEnabled(true);
         rules.setEnabled(true);
         render();
+        if (profiles.getVisibility()==View.VISIBLE) refreshProfiles();
         if (editor.getVisibility() != View.VISIBLE) error(message);
         toast(message);
     }

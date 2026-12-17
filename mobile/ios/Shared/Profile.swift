@@ -30,6 +30,9 @@ struct SavedProfile: Identifiable, Codable {
     var name = ""
     var profile = ""
 
+    var disabled: Bool? // Missing in earlier libraries. Existing profiles stay enabled.
+    var active: Bool { disabled != true }
+
     var kind: String { profile.lowercased().hasPrefix("vless://") ? "VLESS" : "WireGuard" }
 
     static func scanned(_ value: String) -> SavedProfile? {
@@ -53,6 +56,19 @@ struct ProfileLibrary: Codable {
     private(set) var selectedID: UUID?
     var rules = ""
     var allowIPv6 = false
+
+    var exhausted: Bool?
+
+    var attempts: [SavedProfile] {
+        guard let start = profiles.firstIndex(where: { $0.id == selectedID }) else { return [] }
+        let active = (profiles[start...] + profiles[..<start]).filter { $0.active }
+        return active + active
+    }
+
+    mutating func setActive(_ id: UUID, _ value: Bool) throws {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { throw Failure.storage }
+        profiles[index].disabled = !value
+    }
 
     var selected: SavedProfile? { profiles.first { $0.id == selectedID } }
 
@@ -148,9 +164,11 @@ struct ProfileLibrary: Codable {
 }
 
 enum Failure: LocalizedError {
-    case invalid, storage, tunnel, update, running
+    case invalid, storage, tunnel, update, running, inactive, exhausted
     var errorDescription: String? {
         switch self {
+        case .inactive: return "Включите хотя бы один профиль."
+        case .exhausted: return "За два круга подключиться не удалось. VPN выключен."
         case .invalid: return "Проверьте профиль, режим IPv4 и список исключений."
         case .running: return "Для смены или изменения профиля отключите VPN."
         case .storage: return "Не удалось открыть общую Связку ключей."

@@ -6,6 +6,7 @@ import android.net.VpnService;
 import android.os.*;
 import android.system.*;
 import java.io.*;
+import java.util.List;
 import java.util.concurrent.*;
 import org.json.JSONObject;
 
@@ -13,6 +14,12 @@ public final class RouteService extends VpnService {
     static final String STOP = "club.cnc.routevpn.STOP", UPDATE = "club.cnc.routevpn.UPDATE";
     static volatile String status = "VPN выключен";
     static volatile boolean active, ready;
+    static volatile String checkingID;
+    // Written and consumed on the main thread, including after a quick disconnect.
+    static String winner;
+    static long selectionVersion;
+    static final String NO_ACTIVE = "Включите хотя бы один профиль.";
+    static final String EXHAUSTED = "За два круга подключиться не удалось. VPN выключен.";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
@@ -35,6 +42,18 @@ public final class RouteService extends VpnService {
             if (closed) tun.close();
             else device = tun;
             return !closed;
+        }
+
+        interface TryProfile { boolean check(String id, int round, int position, int total) throws Exception; }
+
+        String connect(List<String> ids, TryProfile attempt) throws Exception {
+            for (int round=1;round<=2;round++) {
+                for (int i=0;i<ids.size() && !closed;i++) {
+                    String id = ids.get(i);
+                    if (attempt.check(id,round,i+1,ids.size()) && !closed) return id;
+                }
+            }
+            return null;
         }
 
         void update(String rules) throws IOException {
@@ -95,11 +114,8 @@ public final class RouteService extends VpnService {
         try {
             JSONObject settings = Profiles.open(Store.read(this));
             if (s.closed) return;
-            Core c = new Core(this, "run");
-            if (!s.attach(c)) return;
-            c.config(Profiles.connection(settings,settings.optString("Selected")));
-            if (c.receive()[0] != 1) { fail(s,"Проверьте профиль и список исключений"); return; }
-            if (s.closed) return;
+            List<String> ids = Profiles.active(settings);
+            if (ids.isEmpty()) { fail(s,NO_ACTIVE); return; }
             // The core owns the outer sockets. Capture both families even
             // in IPv4-only mode, where IPv6 is rejected inside the tunnel.
             Builder builder = new Builder().setSession("RouteVPN").setMtu(1400).setBlocking(true)
@@ -110,10 +126,42 @@ public final class RouteService extends VpnService {
             ParcelFileDescriptor tun = builder.establish();
             if (tun == null) throw new IOException();
             if (!s.attach(tun)) return;
+            // Keep the device attached during retries. No application packets
+            // enter a worker until its own VPN-only HTTPS check succeeds.
+            String selected = s.connect(ids,(id,round,position,total) -> {
+                main.post(() -> {
+                    if (s != current) return;
+                    checkingID = id;
+                    status = "Круг "+round+"/2 · "+position+" из "+total;
+                    foreground(status);
+                });
+                Core worker = new Core(this,"connect");
+                if (!s.attach(worker)) return false;
+                try {
+                    if (worker.connect(Profiles.connection(settings,id))) return true;
+                } catch (IOException failed) {
+                    // A timed out or terminated worker is a failed candidate.
+                }
+                worker.stop();
+                return false;
+            });
+            if (s.closed) return;
+            if (selected==null) { fail(s,EXHAUSTED); return; }
+            Core c;
+            synchronized (s) { c = s.core; }
+            if (c==null) return;
+            if (!selected.equals(settings.optString("Selected"))) {
+                Profiles.select(settings,selected);
+                Store.save(this,settings);
+            }
+            if (s.closed) return;
             new Thread(() -> upload(s,tun,c),"VPN input").start();
             new Thread(() -> download(s,tun,c),"VPN output").start();
             main.post(() -> {
                 if (s != current) return;
+                winner = selected;
+                selectionVersion++;
+                checkingID = null;
                 ready = true;
                 status = "Туннель включён";
                 foreground(status);
@@ -164,6 +212,7 @@ public final class RouteService extends VpnService {
         // the descriptor here restores routing without waiting for onDestroy.
         if (old != null) old.close();
         ready = false;
+        checkingID = null;
         status = message;
         active = false;
         stopForeground(STOP_FOREGROUND_REMOVE);

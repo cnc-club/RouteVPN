@@ -48,6 +48,22 @@ final class Profiles {
         data.put("Selected",id);
     }
 
+    // Start at the selected position, wrapping once. Old entries default to active.
+    static List<String> active(JSONObject data) {
+        JSONArray items = data.optJSONArray("Profiles");
+        List<String> ids = new ArrayList<>();
+        if (items==null) return ids;
+        int start = 0;
+        for (int i=0;i<items.length();i++) {
+            if (items.optJSONObject(i).optString("ID").equals(data.optString("Selected"))) start = i;
+        }
+        for (int i=0;i<items.length();i++) {
+            JSONObject item = items.optJSONObject((start+i)%items.length());
+            if (!item.optBoolean("Disabled")) ids.add(item.optString("ID"));
+        }
+        return ids;
+    }
+
     static String kind(String raw) {
         return raw.regionMatches(true,0,"vless://",0,8) ? "VLESS" : "WireGuard";
     }
