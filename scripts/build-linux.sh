@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
 version=1.14.9
+source scripts/desktop-version.sh
 tags=with_gvisor,with_quic,with_wireguard,with_utls
 export GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0
 export COPYFILE_DISABLE=1
@@ -33,7 +34,7 @@ grep -Fq '"Sum": "h1:q/CkUtdghc6I6zhb4NGQJXKgh/xxFS4iYZkCjvinzsI="' "$stage/core
 )
 pin="-X routevpn/internal/control.CoreSHA=$(hash "$dest/sing-box")"
 build route-agent ./cmd/agent "$pin"
-build RouteVPN ./cmd/desktop "$pin -X routevpn/internal/control.AgentSHA=$(hash "$dest/route-agent")"
+build RouteVPN ./cmd/desktop "$desktop_flags $pin -X routevpn/internal/control.AgentSHA=$(hash "$dest/route-agent")"
 licenses ./cmd/desktop ./cmd/agent
 cp LICENSE scripts/icon.svg "$dest/"
 cp docs/linux.md "$dest/README.txt"

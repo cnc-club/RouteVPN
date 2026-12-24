@@ -17,6 +17,9 @@ main{max-width:708px;margin:auto;height:100%;padding:10px 22px 21px;display:flex
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header{height:32px;flex:none;padding:0 2px 0 1px}header>div{font-size:20px;font-weight:720;letter-spacing:-.65px;display:flex;align-items:center;gap:8px}
 .logo{width:30px;height:30px;stroke-width:2.2}
+#build{display:flex;flex-direction:column;gap:1px;font-size:11px;font-weight:500;letter-spacing:0;line-height:13px;white-space:nowrap;font-variant-numeric:tabular-nums;color:#586981}
+#build b{font-weight:650;color:#405673}
+#build span:empty{display:none}
 #module{padding:6px 9px;background:#edf3ff;border-radius:8px;white-space:nowrap}
 #module.ready{background:#e2f6ef;color:#107359}
 #module.update,#module.failed,#module.error{background:#fff3dc;color:#86500e}
@@ -24,6 +27,8 @@ header{height:32px;flex:none;padding:0 2px 0 1px}header>div{font-size:20px;font-
 #moduleDialog .row.end{flex-wrap:wrap}
 #removeModule{margin-right:auto;color:#b52b3f}
 header label{font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:9px;color:#586981}
+@media(max-width:505px){header{gap:6px}header>div{gap:6px;font-size:18px}header label{gap:5px;font-size:12px}}
+@media(max-width:455px){header:has(#module:not([hidden]),#quit)>div .logo{display:none}}
 input[role=switch]{height:21px;width:35px;margin:0;cursor:pointer;appearance:none;-webkit-appearance:none;background:#c8d1dd;border-radius:30px;position:relative;transition:background .2s}
 input[role=switch]:checked{background:#2e63d6}input[role=switch]:disabled{cursor:default}input[role=switch]:after{content:"";position:absolute;width:17px;height:17px;border-radius:100%;background:white;top:2px;left:2px;box-shadow:0 1px 3px #0003;transition:transform .2s}input[role=switch]:checked:after{transform:translateX(14px)}
 .hero{position:relative;overflow:hidden;padding:23px 24px 22px;flex:none;isolation:isolate;border-radius:20px;background:radial-gradient(ellipse at 100% 100%,#264773 0,transparent 66%),linear-gradient(110deg,#10233e,#182f52);color:white;box-shadow:0 4px 11px #1a37550d}
@@ -115,7 +120,8 @@ dialog #pick{margin:10px 0 3px}
 <symbol id="branch" viewBox="0 0 24 24"><path d="M4 20v-6a4 4 0 0 1 4-4h5a4 4 0 0 0 4-4V3M4 19a5 5 0 0 1 5-5h11m-4-4 4 4-4 4M13 6l4-4 4 4"/></symbol>
 </svg>
 <main>
-<header><div><svg class="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#162f54" stroke="none"/><path d="M8 24v-4a5 5 0 0 1 5-5h5a5 5 0 0 0 5-5V8" stroke="#87f1ce"/><path d="M8 24v-4a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3" stroke="white"/><circle cx="23" cy="8" r="2.7" fill="#87f1ce" stroke="none"/><circle cx="20" cy="23" r="2.6" fill="#fff" stroke="none"/></svg>RouteVPN</div>
+<header><div><svg class="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#162f54" stroke="none"/><path d="M8 24v-4a5 5 0 0 1 5-5h5a5 5 0 0 0 5-5V8" stroke="#87f1ce"/><path d="M8 24v-4a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3" stroke="white"/><circle cx="23" cy="8" r="2.7" fill="#87f1ce" stroke="none"/><circle cx="20" cy="23" r="2.6" fill="#fff" stroke="none"/></svg>RouteVPN
+<small id="build" title="Версия приложения и дата сборки"><b>__APP_VERSION__</b><span>__BUILD_DATE__</span></small></div>
 <button id="module" class="link" title="Сетевая служба Windows" hidden>Служба</button>
 <label title="Подключаться при запуске RouteVPN">Автоподключение<input type="checkbox" role="switch" id="auto" disabled></label></header>
 <section class="hero" id="hero">

@@ -13,6 +13,21 @@ import (
 	"routevpn/internal/tunnel"
 )
 
+func TestWindowBuildLabel(t *testing.T) {
+	page := windowHTML("2.4.1", "07.03.2026")
+	header, _, ok := strings.Cut(page, "</header>")
+	if !ok || !strings.Contains(header, "RouteVPN") || !strings.Contains(header, "<b>2.4.1</b><span>07.03.2026</span>") {
+		t.Fatal("missing version or build date next to the app name")
+	}
+	if strings.Contains(page, "__TOKEN__") || strings.Contains(page, "__APP_VERSION__") ||
+		strings.Contains(page, "__BUILD_DATE__") || !strings.Contains(page, "const token='"+nonce+"'") {
+		t.Fatal("incomplete desktop HTML substitution")
+	}
+	if strings.Contains(windowHTML("<test>", "<date>"), "<test>") {
+		t.Fatal("build label was rendered as markup")
+	}
+}
+
 func TestRulesWithoutReconnect(t *testing.T) {
 	client, worker := net.Pipe()
 	defer client.Close()

@@ -31,6 +31,10 @@ def check_mac(app):
     for name in ("RouteVPN", "route-agent", "sing-box"):
         binary = app / "Contents/MacOS" / name
         run("lipo", binary, "-verify_arch", "arm64", "x86_64")
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    label = subprocess.check_output([app / "Contents/MacOS/RouteVPN", "--version"], text=True).strip()
+    if info["CFBundleShortVersionString"] != VERSION or label != f"RouteVPN {VERSION} {info['RouteVPNBuildDate']}":
+        raise ValueError("Application version or build date differs from Info.plist")
 
 
 def mac_installer(stage, app, output):

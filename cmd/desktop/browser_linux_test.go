@@ -14,7 +14,7 @@ import (
 func TestBrowserLoopback(t *testing.T) {
 	const host = "127.0.0.1:43210"
 	const origin = "http://" + host
-	page := browserPage(strings.ReplaceAll(ui, "__TOKEN__", nonce))
+	page := browserPage(windowHTML("1.2.3", "04.05.2026"))
 	if strings.Contains(page, nonce) || strings.Contains(page, "__TOKEN__") ||
 		!strings.Contains(page, "window.routeRequest") || !strings.Contains(page, `id="quit"`) {
 		t.Fatal("public HTML exposed a secret or missed the browser bridge")

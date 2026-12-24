@@ -4,11 +4,16 @@ VPN-клиент для macOS, Windows, Linux и Android с раздельным
 
 В одном окне можно выбрать профиль, включить VPN, добавить исключения и проверить маршрут сайта. Для работы нужен собственный сервер или профиль провайдера. RouteVPN не связан с Red Shield VPN.
 
-## Предварительные выпуски
+## RouteVPN 1.5.1 для Mac
+
+[Скачать DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.dmg) · [Установщик PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.pkg) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/SHA256SUMS.txt) · [Последний стабильный выпуск](https://github.com/cnc-club/RouteVPN/releases/latest)
+
+Стабильная версия для macOS 12.5 и новее подходит для Intel и Apple Silicon. Рядом с названием RouteVPN теперь видны номер версии и дата сборки. [Как установить из DMG и запустить нужную копию](#установка-из-dmg)
+
+## Предварительные выпуски для других систем
 
 | Платформа | Скачать |
 | --- | --- |
-| macOS 12.5 и новее, Intel и Apple Silicon | [DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-macOS-12.5-universal.dmg) · [PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-macOS-12.5-universal.pkg) |
 | Windows 10/11 x64 | [Установщик EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64-Setup.exe) · [Переносной ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64.zip) |
 | Linux x86-64 | [Универсальный архив .tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Linux-x86_64.tar.gz) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/SHA256SUMS.txt) · [Как запустить](docs/linux.md) |
 | Android 9 и новее, ARM64 | [APK 1.0 alpha 4](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Android-1.0-alpha4-arm64.apk) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/SHA256SUMS.txt) |
@@ -38,7 +43,7 @@ RouteVPN начинает с выбранного профиля и идёт в�
 
 На компьютере эти же правила действуют при автоподключении. Отмена системного запроса, отсутствие доступа к сетевому модулю и конфликт с уже запущенным VPN останавливают запуск. После установки связи приложение продолжает наблюдать за выбранным соединением. Новый перебор начинается при следующем подключении.
 
-## Настольная версия 1.5.0
+## Настольное приложение
 
 Список **Без VPN** обновляется при добавлении, удалении и сохранении текста. Действующие соединения сохраняют маршрут. В окне программы рядом с профилем появилась кнопка с карандашом. Можно изменить название во время сеанса. Для изменения самого профиля отключите VPN. Вставьте другую ссылку, выберите файл или нажмите **Показать и изменить сохранённые данные**. При этом ключи будут видны на экране.
 
@@ -102,20 +107,22 @@ cd RouteVPN
 | VPN-10 | Канал открыт, но не удалось завершить TLS с контрольным сайтом. |
 | VPN-11 | Защищённое соединение с контрольным сайтом установлено, ответ HTTP не получен. |
 
-## macOS 12.5 и новее · предварительная версия 1.3.1
+## Установка из DMG
 
-Один пакет для **Intel и Apple Silicon**. Выберите один из двух способов установки.
+1. [Скачайте DMG для Mac](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.dmg). Завершите важные сетевые сеансы. Если RouteVPN уже работает, выберите **RouteVPN → Завершить RouteVPN** или нажмите **⌘Q**. При выходе VPN отключится. Красная кнопка закрывает только окно.
+2. Откройте образ и перетащите **RouteVPN** на значок **Applications** («Программы»). При обновлении подтвердите замену. Извлеките образ в Finder.
+3. В Finder нажмите **⇧⌘G**, введите `/Applications` и нажмите **Return**. Дважды щёлкните **RouteVPN**. Сверьте версию и дату сборки рядом с названием программы. Для этого выпуска версия должна быть **1.5.1**.
+4. Если в Dock остался старый значок, уберите его и [закрепите запущенное приложение](https://support.apple.com/ru-ru/guide/mac-help/mh35859/mac) через **Параметры → Оставить в Dock**.
 
-- [Скачать PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.3.1-monterey.1/RouteVPN-1.3.1-macOS-12.5-universal.pkg) и открыть установщик. Он помещает RouteVPN в `/Applications`.
-- [Скачать DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.3.1-monterey.1/RouteVPN-1.3.1-macOS-12.5-universal.dmg) и перетащить RouteVPN в «Программы». При обновлении замените копию в прежней папке.
+В личной папке `~/Applications` может остаться другая копия. Одновременно работает только один экземпляр. Если был настроен автозапуск старой копии, выключите его в ней перед выходом и включите в новой. Для точного запуска из Терминала после выхода из старой версии выполните
 
-[Предварительный выпуск](https://github.com/cnc-club/RouteVPN/releases/tag/v1.3.1-monterey.1) · [Контрольные суммы SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.3.1-monterey.1/SHA256SUMS.txt)
+```sh
+open /Applications/RouteVPN.app
+```
 
-Перед заменой завершите RouteVPN через **⌘Q**. Приложение подписано локально, пакет PKG без подписи издателя. Нотариальной проверки Apple нет. [Рекомендации Apple при предупреждении системы](https://support.apple.com/ru-ru/102445). При первом подключении macOS может попросить подтвердить установку сетевого модуля.
+[Установщик PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.pkg) тоже размещает приложение в `/Applications`. Приложение подписано локально, пакет PKG без подписи издателя. Нотариальной проверки Apple нет. [Рекомендации Apple при предупреждении системы](https://support.apple.com/ru-ru/102445). При первом подключении macOS может снова запросить подтверждение для сетевого модуля и доступ к Связке ключей.
 
-Приложение, сетевой модуль и sing-box собраны для macOS 12.5. Тесты прошли на macOS 26.2 на Apple Silicon и через Rosetta. На самой Monterey запуск пока не проверен.
-
-## Скачать стабильную версию 1.3
+## Предыдущий стабильный выпуск 1.3
 
 | Система | Установка | Архив |
 | --- | --- | --- |
@@ -246,7 +253,9 @@ python3 -m venv .build/packages-env
 .build/packages-env/bin/python scripts/package.py --mac-only
 ```
 
-Скрипт проверяет подписи обеих архитектур в распакованном PKG и на подключённом DMG. Результат записывается в `dist/RouteVPN-1.5.0/`. Для полного комплекта с установщиком Windows и двумя ZIP дополнительно установите NSIS и 7-Zip (`brew install makensis sevenzip`) и запустите `scripts/package.py` без `--mac-only`.
+Скрипт проверяет подписи обеих архитектур в распакованном PKG и на подключённом DMG. Результат записывается в `dist/RouteVPN-1.5.1/`. Для полного комплекта с установщиком Windows и двумя ZIP дополнительно установите NSIS и 7-Zip (`brew install makensis sevenzip`) и запустите `scripts/package.py` без `--mac-only`.
+
+Скрипты сборки настольного приложения берут версию из `scripts/Info.plist` и записывают в программу дату сборки по UTC. При ручном запуске через `go run` без этих данных рядом с названием отображается `dev`.
 
 ## Обновление
 

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net"
 	"os"
 	"path/filepath"
@@ -24,6 +25,18 @@ import (
 var ui string
 var nonce = control.Token()
 var app App
+
+// Set by the desktop build scripts. Never use the launch or installation date.
+var appVersion = "dev"
+var buildDate string
+
+func windowHTML(version, date string) string {
+	return strings.NewReplacer(
+		"__TOKEN__", nonce,
+		"__APP_VERSION__", html.EscapeString(version),
+		"__BUILD_DATE__", html.EscapeString(date),
+	).Replace(ui)
+}
 
 type Profile struct {
 	ID, Name, Kind, Server string
@@ -87,6 +100,12 @@ var secretError = errors.New("Не удалось открыть хранили�
 var dataDir string
 
 func main() {
+	// Allow the packager to check the actual binary without opening the
+	// window, acquiring the instance lock or touching the user's profiles.
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println(strings.TrimSpace("RouteVPN " + appVersion + " " + buildDate))
+		return
+	}
 	runtime.LockOSThread()
 	if len(os.Args) == 2 && serviceCommand(os.Args[1]) {
 		return
@@ -132,7 +151,7 @@ func main() {
 			}
 		}()
 	}
-	runWindow(strings.ReplaceAll(ui, "__TOKEN__", nonce))
+	runWindow(windowHTML(appVersion, buildDate))
 	app.Lock()
 	s := app.session
 	if app.cancelCheck != nil {

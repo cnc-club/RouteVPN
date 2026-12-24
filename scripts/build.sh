@@ -20,6 +20,7 @@ export MACOSX_DEPLOYMENT_TARGET=12.5
 export CGO_CFLAGS="-O2 -g -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
 export CGO_CXXFLAGS="$CGO_CFLAGS" CGO_LDFLAGS="$CGO_CFLAGS"
 V=1.14.9
+source scripts/desktop-version.sh
 OUT="${ROUTEVPN_STAGE:-$ROOT}"
 APP="${ROUTEVPN_DIST:-$OUT/dist}/RouteVPN.app"
 BUNDLE="$APP/Contents"
@@ -37,6 +38,7 @@ go mod download -json "github.com/sagernet/sing-box@v$V" > "$stage/core.json"
 test "$(plutil -extract Sum raw "$stage/core.json")" = 'h1:q/CkUtdghc6I6zhb4NGQJXKgh/xxFS4iYZkCjvinzsI='
 core=$(plutil -extract Dir raw "$stage/core.json")
 cp scripts/Info.plist "$BUNDLE/"
+plutil -insert RouteVPNBuildDate -string "$build_date" "$BUNDLE/Info.plist"
 if [ ! -f .build/route.icns ] || [ scripts/icon.svg -nt .build/route.icns ]; then
 for side in 16 32 128 256 512; do
  rsvg-convert -w "$side" scripts/icon.svg -o ".build/icon.iconset/icon_${side}x${side}.png"
@@ -80,7 +82,7 @@ codesign --force --sign - --timestamp=none --options runtime --identifier local.
 core_hash="-X routevpn/internal/control.CoreSHA=$(digest "$BIN/sing-box")"
 universal route-agent ./cmd/agent "$core_hash"
 codesign --force --sign - --timestamp=none --options runtime --identifier local.routevpn.worker "$BIN/route-agent"
-universal RouteVPN ./cmd/desktop "$core_hash -X routevpn/internal/control.AgentSHA=$(digest "$BIN/route-agent")"
+universal RouteVPN ./cmd/desktop "$desktop_flags $core_hash -X routevpn/internal/control.AgentSHA=$(digest "$BIN/route-agent")"
 codesign --force --sign - --options runtime --timestamp=none "$APP"
 codesign --verify --all-architectures --deep --strict "$APP"
 ditto -c -k --norsrc --noextattr --keepParent "$APP" "$OUT/RouteVPN-macOS-universal.zip"
@@ -112,7 +114,7 @@ cp LICENSE "$WIN/LICENSE"
 } > "$WIN/NOTICES.txt"
 export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
 go build -trimpath -ldflags='-s -w' -o "$WIN/route-agent.exe" ./cmd/agent
-go build -trimpath -ldflags="-s -w -H windowsgui -X routevpn/internal/control.AgentSHA=$(digest "$WIN/route-agent.exe")" -o "$WIN/RouteVPN.exe" ./cmd/desktop
+go build -trimpath -ldflags="-s -w -H windowsgui $desktop_flags -X routevpn/internal/control.AgentSHA=$(digest "$WIN/route-agent.exe")" -o "$WIN/RouteVPN.exe" ./cmd/desktop
 cp README.md "$WIN/README.txt"
 (cd "$WIN/.." && zip -q -X -FS "$OUT/RouteVPN-Windows-x64.zip" RouteVPN/{RouteVPN.exe,route-agent.exe,sing-box.exe,libcronet.dll,LICENSE,NOTICES.txt,README.txt})
 echo 'RouteVPN ready'
