@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"routevpn/internal/locale"
 )
 
 const CoreName = "sing-box"
@@ -130,7 +132,7 @@ func (s service) script(agent, core string, remove bool) string {
 			"/bin/rm -f \"$d/session\"; /bin/mv -f route-agent sing-box \"$d/\"; /bin/mv -f worker.plist \"$p\"; " +
 			"cd /; /bin/launchctl bootstrap system \"$p\""
 	}
-	return "with timeout of 180 seconds\n do shell script " + strconv.Quote(cmd) + " with administrator privileges with prompt " + strconv.Quote(prompt) + "\nend timeout\n"
+	return "with timeout of 180 seconds\n do shell script " + strconv.Quote(cmd) + " with administrator privileges with prompt " + strconv.Quote(locale.T(prompt)) + "\nend timeout\n"
 }
 
 func (s service) change(ctx context.Context, remove bool) error {

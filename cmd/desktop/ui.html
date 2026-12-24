@@ -121,9 +121,9 @@ dialog #pick{margin:10px 0 3px}
 </svg>
 <main>
 <header><div><svg class="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#162f54" stroke="none"/><path d="M8 24v-4a5 5 0 0 1 5-5h5a5 5 0 0 0 5-5V8" stroke="#87f1ce"/><path d="M8 24v-4a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3" stroke="white"/><circle cx="23" cy="8" r="2.7" fill="#87f1ce" stroke="none"/><circle cx="20" cy="23" r="2.6" fill="#fff" stroke="none"/></svg>RouteVPN
-<small id="build" title="Версия приложения и дата сборки"><b>__APP_VERSION__</b><span>__BUILD_DATE__</span></small></div>
-<button id="module" class="link" title="Сетевая служба Windows" hidden>Служба</button>
-<label title="Подключаться при запуске RouteVPN">Автоподключение<input type="checkbox" role="switch" id="auto" disabled></label></header>
+<small id="build" title="[[i18n:Версия приложения и дата сборки:i18n]]"><b>__APP_VERSION__</b><span>__BUILD_DATE__</span></small></div>
+<button id="module" class="link" title="[[i18n:Сетевая служба Windows:i18n]]" hidden>[[i18n:Служба:i18n]]</button>
+<label title="[[i18n:Подключаться при запуске RouteVPN:i18n]]">[[i18n:Автоподключение:i18n]]<input type="checkbox" role="switch" id="auto" disabled></label></header>
 <section class="hero" id="hero">
 <svg class="art" viewBox="0 0 213 170" aria-hidden="true">
 <defs><pattern id="dots" x="2" y="2" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#b2cff0" stroke="none" opacity=".32"/></pattern><linearGradient id="fade"><stop offset="0" stop-color="white" stop-opacity="0"/><stop offset=".55" stop-color="white"/></linearGradient><mask id="mask"><rect width="213" height="170" fill="url(#fade)" stroke="none"/></mask></defs>
@@ -136,77 +136,77 @@ dialog #pick{margin:10px 0 3px}
 <circle cx="172" cy="52" r="23" fill="#8df3d0" opacity=".1" stroke="#8df3d0"/><circle cx="172" cy="52" r="12" fill="#86f0cf" stroke="#8df3d0" stroke-width="2"/><path d="m167 57 10-10m-10 0h10v10" stroke="#14334a" stroke-width="2.3"/>
 <circle cx="166" cy="137" r="8" fill="#213f66" stroke="#a2bcff" stroke-width="3"/>
 </svg>
-<h1><span id="lamp"></span><span id="status">VPN выключен</span></h1><div id="detail">Добавьте профиль для подключения</div>
-<button id="main"><svg><use href="#plus"/></svg><span>Добавить профиль</span></button>
+<h1><span id="lamp"></span><span id="status">[[i18n:VPN выключен:i18n]]</span></h1><div id="detail">[[i18n:Добавьте профиль для подключения:i18n]]</div>
+<button id="main"><svg><use href="#plus"/></svg><span>[[i18n:Добавить профиль:i18n]]</span></button>
 </section>
 <div id="notice" role="status" hidden></div>
 <section class="card row" id="provider">
 <div class="tile"><svg><use href="#globe"/></svg></div>
-<div class="grow"><h2>Red Shield VPN</h2><p>Настройка вручную → VLESS (XTLS)</p></div>
-<button class="link account">Личный кабинет <svg><use href="#arrow"/></svg></button></section>
+<div class="grow"><h2>Red Shield VPN</h2><p>[[i18n:Настройка вручную → VLESS (XTLS):i18n]]</p></div>
+<button class="link account">[[i18n:Личный кабинет:i18n]] <svg><use href="#arrow"/></svg></button></section>
 <section class="card row" id="profiles" hidden>
 <div class="tile"><svg><use href="#serverIcon"/></svg></div>
-<div class="grow"><div class="choose"><select id="select" aria-label="Профиль VPN"></select><svg><use href="#down"/></svg></div><p id="server"></p></div>
-<label title="Пробовать этот профиль при подключении. Сначала выбранный, затем остальные активные, до двух кругов."><input type="checkbox" role="switch" id="enabledProfile" aria-label="Пробовать этот профиль при подключении"><span id="activity">Активен</span></label>
-<button class="soft" id="addProfile"><svg><use href="#plus"/></svg>Профиль</button><button class="icon" id="editProfile" title="Редактировать профиль" aria-label="Редактировать профиль"><svg><use href="#pencil"/></svg></button><button class="icon danger" id="removeProfile" title="Удалить профиль" aria-label="Удалить профиль"><svg><use href="#trash"/></svg></button>
+<div class="grow"><div class="choose"><select id="select" aria-label="[[i18n:Профиль VPN:i18n]]"></select><svg><use href="#down"/></svg></div><p id="server"></p></div>
+<label title="[[i18n:Пробовать этот профиль при подключении. Сначала выбранный, затем остальные активные, до двух кругов.:i18n]]"><input type="checkbox" role="switch" id="enabledProfile" aria-label="[[i18n:Пробовать этот профиль при подключении:i18n]]"><span id="activity">[[i18n:Активен:i18n]]</span></label>
+<button class="soft" id="addProfile"><svg><use href="#plus"/></svg>[[i18n:Профиль:i18n]]</button><button class="icon" id="editProfile" title="[[i18n:Редактировать профиль:i18n]]" aria-label="[[i18n:Редактировать профиль:i18n]]"><svg><use href="#pencil"/></svg></button><button class="icon danger" id="removeProfile" title="[[i18n:Удалить профиль:i18n]]" aria-label="[[i18n:Удалить профиль:i18n]]"><svg><use href="#trash"/></svg></button>
 </section>
 <section id="rules" class="card">
-<div class="row"><h2>Без VPN <span id="count">0</span></h2><button class="link" id="editRules"><svg><use href="#pencil"/></svg>Редактировать как текст</button></div>
-<p>Для новых соединений изменения действуют без перезапуска VPN.</p>
-<form id="ruleForm"><input type="text" id="rule" aria-label="Адрес для прямого подключения" placeholder="Сайт, IP или подсеть" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button class="primary" type="submit">Добавить</button></form>
+<div class="row"><h2>[[i18n:Без VPN:i18n]] <span id="count">0</span></h2><button class="link" id="editRules"><svg><use href="#pencil"/></svg>[[i18n:Редактировать как текст:i18n]]</button></div>
+<p>[[i18n:Для новых соединений изменения действуют без перезапуска VPN.:i18n]]</p>
+<form id="ruleForm"><input type="text" id="rule" aria-label="[[i18n:Адрес для прямого подключения:i18n]]" placeholder="[[i18n:Сайт, IP или подсеть:i18n]]" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button class="primary" type="submit">[[i18n:Добавить:i18n]]</button></form>
 <div id="list"></div>
-<div class="row" id="changes" hidden><span id="changeText" role="status"></span><button class="link" id="apply">Применить</button></div>
+<div class="row" id="changes" hidden><span id="changeText" role="status"></span><button class="link" id="apply">[[i18n:Применить:i18n]]</button></div>
 </section>
-<div class="row" id="loginRow"><label title="Открывать RouteVPN при входе в систему"><input type="checkbox" id="login" role="switch">Автозапуск</label>
-<label title="Использовать только IPv4. Запросы к IPv6 не отправляются напрямую."><input type="checkbox" id="ipv4" role="switch" checked>Только IPv4</label>
-<button id="inspect" class="link"><svg><use href="#branch"/></svg><span class="full">Проверить маршрут</span><span class="short">Маршрут</span></button></div>
+<div class="row" id="loginRow"><label title="[[i18n:Открывать RouteVPN при входе в систему:i18n]]"><input type="checkbox" id="login" role="switch">[[i18n:Автозапуск:i18n]]</label>
+<label title="[[i18n:Использовать только IPv4. Запросы к IPv6 не отправляются напрямую.:i18n]]"><input type="checkbox" id="ipv4" role="switch" checked>[[i18n:Только IPv4:i18n]]</label>
+<button id="inspect" class="link"><svg><use href="#branch"/></svg><span class="full">[[i18n:Проверить маршрут:i18n]]</span><span class="short">[[i18n:Маршрут:i18n]]</span></button></div>
 </main>
 <dialog id="moduleDialog" aria-labelledby="moduleTitle">
-<h2 id="moduleTitle">Служба Windows</h2>
+<h2 id="moduleTitle">[[i18n:Служба Windows:i18n]]</h2>
 <p id="moduleState" role="status"></p>
-<p>Служба позволяет подключаться без повторного запроса UAC. Она работает с системными правами только во время сеанса VPN и принимает запросы этой сборки RouteVPN из вашей учётной записи.</p>
-<p>Установку, обновление или удаление нужно подтвердить в Windows. Профили и исключения сохранятся.</p>
-<p id="moduleBusy" hidden>Сначала отключите VPN и завершите проверку профиля.</p>
+<p>[[i18n:Служба позволяет подключаться без повторного запроса UAC. Она работает с системными правами только во время сеанса VPN и принимает запросы этой сборки RouteVPN из вашей учётной записи.:i18n]]</p>
+<p>[[i18n:Установку, обновление или удаление нужно подтвердить в Windows. Профили и исключения сохранятся.:i18n]]</p>
+<p id="moduleBusy" hidden>[[i18n:Сначала отключите VPN и завершите проверку профиля.:i18n]]</p>
 <p id="moduleError" class="red" role="alert" hidden></p>
-<div class="row end"><button class="link" id="removeModule" hidden>Удалить</button><button class="quiet cancel">Закрыть</button><button class="primary" id="installModule" hidden>Установить</button></div>
+<div class="row end"><button class="link" id="removeModule" hidden>[[i18n:Удалить:i18n]]</button><button class="quiet cancel">[[i18n:Закрыть:i18n]]</button><button class="primary" id="installModule" hidden>[[i18n:Установить:i18n]]</button></div>
 </dialog>
-<dialog id="diagnosis"><h2>Проверка маршрута</h2>
-<div id="profileCheck" hidden><p>Проверить VLESS без изменения маршрутов Windows. Для остальных программ VPN останется выключенным.</p>
-<button type="button" class="soft" id="testProfile">Проверить профиль VLESS</button></div>
-<p id="routeInfo">Проверка правил и системных маршрутов для нового соединения. Браузер может использовать собственный DNS.</p>
-<p id="sshInfo" hidden>При включённом VPN проверим ответ SSH на указанном порту без входа и ключей. Для исключений соединение пойдёт напрямую.</p>
+<dialog id="diagnosis"><h2>[[i18n:Проверка маршрута:i18n]]</h2>
+<div id="profileCheck" hidden><p>[[i18n:Проверить VLESS без изменения маршрутов Windows. Для остальных программ VPN останется выключенным.:i18n]]</p>
+<button type="button" class="soft" id="testProfile">[[i18n:Проверить профиль VLESS:i18n]]</button></div>
+<p id="routeInfo">[[i18n:Проверка правил и системных маршрутов для нового соединения. Браузер может использовать собственный DNS.:i18n]]</p>
+<p id="sshInfo" hidden>[[i18n:При включённом VPN проверим ответ SSH на указанном порту без входа и ключей. Для исключений соединение пойдёт напрямую.:i18n]]</p>
 <form id="inspectForm">
-<div class="row"><label><input type="checkbox" role="switch" id="ssh">Проверить ответ SSH</label><label id="portRow" hidden>Порт<input id="sshPort" type="number" min="1" max="65535" value="22" required disabled></label></div>
-<div class="row"><input id="target" type="text" placeholder="Домен или IP" aria-label="Домен или IP" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="submit" class="primary" id="runTest">Проверить</button></div></form>
-<p id="report" hidden></p><p id="pendingHint" hidden>Пока действуют предыдущие настройки.</p><div class="row end"><button class="quiet cancel">Закрыть</button></div></dialog>
+<div class="row"><label><input type="checkbox" role="switch" id="ssh">[[i18n:Проверить ответ SSH:i18n]]</label><label id="portRow" hidden>[[i18n:Порт:i18n]]<input id="sshPort" type="number" min="1" max="65535" value="22" required disabled></label></div>
+<div class="row"><input id="target" type="text" placeholder="[[i18n:Домен или IP:i18n]]" aria-label="[[i18n:Домен или IP:i18n]]" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="submit" class="primary" id="runTest">[[i18n:Проверить:i18n]]</button></div></form>
+<p id="report" hidden></p><p id="pendingHint" hidden>[[i18n:Пока действуют предыдущие настройки.:i18n]]</p><div class="row end"><button class="quiet cancel">[[i18n:Закрыть:i18n]]</button></div></dialog>
 <dialog id="add">
-<h2 id="profileTitle">Добавить профиль</h2>
-<p id="addHelp">В <button class="link account">личном кабинете Red Shield</button> выберите «Настройка вручную» → VLESS (XTLS). Скопируйте ссылку для нужной страны.</p>
+<h2 id="profileTitle">[[i18n:Добавить профиль:i18n]]</h2>
+<p id="addHelp">[[i18n:В:i18n]] <button class="link account">[[i18n:личном кабинете Red Shield:i18n]]</button> [[i18n:выберите «Настройка вручную» → VLESS (XTLS). Скопируйте ссылку для нужной страны.:i18n]]</p>
 <p id="editHelp" hidden></p>
 <form id="profileForm" autocomplete="off">
 <div id="credentials">
-<label for="secret">Ссылка VLESS или файл WireGuard</label>
+<label for="secret">[[i18n:Ссылка VLESS или файл WireGuard:i18n]]</label>
 <input type="password" id="secret" placeholder="vless://…" autocomplete="new-password" spellcheck="false">
-<textarea id="profileText" hidden aria-label="Настройки профиля с ключами" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea>
-<button type="button" class="link" id="pick"><svg><use href="#import"/></svg><span>Выбрать .conf или .txt</span></button>
-<button type="button" class="link" id="revealProfile" hidden>Показать и изменить сохранённые данные</button>
+<textarea id="profileText" hidden aria-label="[[i18n:Настройки профиля с ключами:i18n]]" autocorrect="off" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea>
+<button type="button" class="link" id="pick"><svg><use href="#import"/></svg><span>[[i18n:Выбрать .conf или .txt:i18n]]</span></button>
+<button type="button" class="link" id="revealProfile" hidden>[[i18n:Показать и изменить сохранённые данные:i18n]]</button>
 </div>
-<label for="name">Название профиля</label>
-<input type="text" id="name" maxlength="60" placeholder="Из профиля" autocomplete="off">
-<p id="providerHelp">Подойдёт и другой провайдер с VLESS или WireGuard. Перед подключением выключите прежний VPN.</p>
+<label for="name">[[i18n:Название профиля:i18n]]</label>
+<input type="text" id="name" maxlength="60" placeholder="[[i18n:Из профиля:i18n]]" autocomplete="off">
+<p id="providerHelp">[[i18n:Подойдёт и другой провайдер с VLESS или WireGuard. Перед подключением выключите прежний VPN.:i18n]]</p>
 <p class="red" id="profileError" hidden></p>
-<div class="row end"><button type="button" class="quiet cancel">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
+<div class="row end"><button type="button" class="quiet cancel">[[i18n:Отмена:i18n]]</button><button class="primary" type="submit">[[i18n:Сохранить:i18n]]</button></div>
 </form></dialog>
 <dialog id="editor" aria-labelledby="editorTitle">
 <form id="editorForm" autocomplete="off">
-<h2 id="editorTitle">Без VPN</h2>
-<p id="editorHint">По одному домену, IP или подсети на строку. При сохранении повторы и пустые строки удалятся.</p>
-<textarea id="rulesText" aria-label="Список исключений" aria-describedby="editorHint editError" wrap="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="example.org&#10;*.example.net&#10;192.0.2.0/24"></textarea>
-<div class="row"><button type="button" class="link" id="copyRules"><svg><use href="#copy"/></svg>Скопировать всё</button><span class="small" id="editStatus" role="status"></span></div>
+<h2 id="editorTitle">[[i18n:Без VPN:i18n]]</h2>
+<p id="editorHint">[[i18n:По одному домену, IP или подсети на строку. При сохранении повторы и пустые строки удалятся.:i18n]]</p>
+<textarea id="rulesText" aria-label="[[i18n:Список исключений:i18n]]" aria-describedby="editorHint editError" wrap="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="example.org&#10;*.example.net&#10;192.0.2.0/24"></textarea>
+<div class="row"><button type="button" class="link" id="copyRules"><svg><use href="#copy"/></svg>[[i18n:Скопировать всё:i18n]]</button><span class="small" id="editStatus" role="status"></span></div>
 <p id="editError" class="red" role="alert" hidden></p>
-<div class="row end"><button type="button" class="quiet cancel">Отмена</button><button class="primary" id="saveRules">Сохранить</button></div>
+<div class="row end"><button type="button" class="quiet cancel">[[i18n:Отмена:i18n]]</button><button class="primary" id="saveRules">[[i18n:Сохранить:i18n]]</button></div>
 </form></dialog>
-<dialog id="remove"><h2>Удалить профиль?</h2><p id="removal"></p><div class="row end"><button class="quiet cancel">Отмена</button><button class="primary redBtn" id="confirm">Удалить</button></div></dialog>
+<dialog id="remove"><h2>[[i18n:Удалить профиль?:i18n]]</h2><p id="removal"></p><div class="row end"><button class="quiet cancel">[[i18n:Отмена:i18n]]</button><button class="primary redBtn" id="confirm">[[i18n:Удалить:i18n]]</button></div></dialog>
 <input type="file" id="file" accept=".conf,.txt" hidden>
 <div id="toast" role="alert" hidden></div>
 <script nonce="__TOKEN__">
@@ -214,13 +214,13 @@ dialog #pick{margin:10px 0 3px}
 const $=id=>document.getElementById(id);
 const token='__TOKEN__';
 let state,prevProfiles='',prevRules='',fileValue='',hideTimer,inFlight=false;
-const statuses={off:'VPN выключен',authorizing:'Подготовка…',starting:'Подключение…',online:'VPN подключён',conflict:'Проверьте VPN',offline:'Связь не подтверждена',retrying:'Повторный запуск',stopping:'Отключение…'};
-const details={authorizing:'Проверяем доступ к VPN',starting:'Проверяем связь через VPN',conflict:'Обнаружен конфликт маршрутов',offline:'Проверяем соединение повторно',retrying:'Перезапускаем туннель',stopping:'Завершаем сеанс'};
+const statuses={off:'[[i18n:VPN выключен:i18n]]',authorizing:'[[i18n:Подготовка…:i18n]]',starting:'[[i18n:Подключение…:i18n]]',online:'[[i18n:VPN подключён:i18n]]',conflict:'[[i18n:Проверьте VPN:i18n]]',offline:'[[i18n:Связь не подтверждена:i18n]]',retrying:'[[i18n:Повторный запуск:i18n]]',stopping:'[[i18n:Отключение…:i18n]]'};
+const details={authorizing:'[[i18n:Проверяем доступ к VPN:i18n]]',starting:'[[i18n:Проверяем связь через VPN:i18n]]',conflict:'[[i18n:Обнаружен конфликт маршрутов:i18n]]',offline:'[[i18n:Проверяем соединение повторно:i18n]]',retrying:'[[i18n:Перезапускаем туннель:i18n]]',stopping:'[[i18n:Завершаем сеанс:i18n]]'};
 async function send(Action,args={}){
  const payload=JSON.stringify({Token:token,Action,...args});
  const raw=window.webkit?.messageHandlers?.app ? await window.webkit.messageHandlers.app.postMessage(payload) : await window.routeRequest(payload);
  const result=JSON.parse(raw);
- if(!result.State)throw Error('Не удалось получить состояние приложения.');
+ if(!result.State)throw Error('[[i18n:Не удалось получить состояние приложения.:i18n]]');
  state=result.State;render();
  if(result.Error)throw Object.assign(Error(result.Error),{line:result.ErrorLine});
  return result;
@@ -251,36 +251,36 @@ function render(){
  $('module').hidden=!mod;
  $('module').className='link '+(mod||'');
  if($('moduleDialog').open){
-   $('moduleState').textContent=({absent:'Служба не установлена',ready:'Служба установлена. Подключение без запроса UAC включено.',update:'После смены сборки обновите службу.',failed:'Служба установлена, но проверка не прошла.',error:'Не удалось проверить службу Windows.'})[mod]||'';
+   $('moduleState').textContent=({absent:'[[i18n:Служба не установлена:i18n]]',ready:'[[i18n:Служба установлена. Подключение без запроса UAC включено.:i18n]]',update:'[[i18n:После смены сборки обновите службу.:i18n]]',failed:'[[i18n:Служба установлена, но проверка не прошла.:i18n]]',error:'[[i18n:Не удалось проверить службу Windows.:i18n]]'})[mod]||'';
    $('removeModule').hidden=!['ready','update','failed'].includes(mod);
    $('installModule').hidden=!['absent','update','failed'].includes(mod);
-   $('installModule').textContent=mod==='failed'?'Переустановить':mod==='update'?'Обновить':'Установить';
+   $('installModule').textContent=mod==='failed'?'[[i18n:Переустановить:i18n]]':mod==='update'?'[[i18n:Обновить:i18n]]':'[[i18n:Установить:i18n]]';
    $('moduleBusy').hidden=off&&!state.Monitoring;
    for(const id of ['installModule','removeModule'])$(id).disabled=!off||state.Monitoring;
  }
  $('main').disabled=state.Status==='stopping';
  $('hero').className='hero '+(off?'':active?'online':'busy');
  $('status').textContent=statuses[state.Status];
- $('detail').textContent=state.Attempt||details[state.Status]||(active?duration()+'   ·   '+p.Name:p?'Выберите профиль и подключитесь':'Добавьте профиль для подключения');
- $('main').querySelector('span').textContent=off?(p?'Подключить':'Добавить профиль'):state.Status==='authorizing'?'Отменить':'Отключить';
+ $('detail').textContent=state.Attempt||details[state.Status]||(active?duration()+'   ·   '+p.Name:p?'[[i18n:Выберите профиль и подключитесь:i18n]]':'[[i18n:Добавьте профиль для подключения:i18n]]');
+ $('main').querySelector('span').textContent=off?(p?'[[i18n:Подключить:i18n]]':'[[i18n:Добавить профиль:i18n]]'):state.Status==='authorizing'?'[[i18n:Отменить:i18n]]':'[[i18n:Отключить:i18n]]';
  $('main').querySelector('use').setAttribute('href',!p?'#plus':'#power');
  $('login').checked=state.Login;
  $('ipv4').checked=!state.AllowIPv6;
  $('auto').checked=state.Auto;$('auto').disabled=!p;
  $('provider').hidden=!!p;$('profiles').hidden=!p;
  $('notice').hidden=!state.Message&&!['offline','conflict'].includes(state.Status);
- $('notice').textContent=state.Status==='conflict'?'Сервер отвечает, но часть системных маршрутов вне RouteVPN. Закройте другие VPN и проверьте маршрут.':state.Message||'Ответ от VPN не получен. Если связь не восстановится, отключите VPN и выберите другой сервер.';
+ $('notice').textContent=state.Status==='conflict'?'[[i18n:Сервер отвечает, но часть системных маршрутов вне RouteVPN. Закройте другие VPN и проверьте маршрут.:i18n]]':state.Message||'[[i18n:Ответ от VPN не получен. Если связь не восстановится, отключите VPN и выберите другой сервер.:i18n]]';
  for(const name of ['select','enabledProfile','addProfile','removeProfile'])$(name).disabled=!off;
  const options=JSON.stringify(state.Profiles);
- if(prevProfiles!==options){prevProfiles=options;$('select').replaceChildren(...(state.Profiles||[]).map(item=>new Option(item.Name+(item.Disabled?' · выкл.':''),item.ID)))}
- if(p){$('enabledProfile').checked=!p.Disabled;$('activity').textContent=p.Disabled?'Выключен':'Активен';
+ if(prevProfiles!==options){prevProfiles=options;$('select').replaceChildren(...(state.Profiles||[]).map(item=>new Option(item.Name+(item.Disabled?' [[i18n:· выкл.:i18n]]':''),item.ID)))}
+ if(p){$('enabledProfile').checked=!p.Disabled;$('activity').textContent=p.Disabled?'[[i18n:Выключен:i18n]]':'[[i18n:Активен:i18n]]';
  $('select').value=p.ID;$('server').textContent=p.Kind+'  ·  '+p.Server;$('server').title=$('server').textContent;
- if(off&&p.Disabled)$('detail').textContent=state.Profiles.some(item=>!item.Disabled)?'Начнём со следующего активного профиля':'Включите хотя бы один профиль';
+ if(off&&p.Disabled)$('detail').textContent=state.Profiles.some(item=>!item.Disabled)?'[[i18n:Начнём со следующего активного профиля:i18n]]':'[[i18n:Включите хотя бы один профиль:i18n]]';
  }
  $('changes').hidden=!state.Pending||off;
- $('changeText').textContent=state.UpdatingRules?'Обновляем маршруты…':state.RetryRules?'Не удалось обновить маршруты':'Для смены режима IPv4 нужно переподключение';
+ $('changeText').textContent=state.UpdatingRules?'[[i18n:Обновляем маршруты…:i18n]]':state.RetryRules?'[[i18n:Не удалось обновить маршруты:i18n]]':'[[i18n:Для смены режима IPv4 нужно переподключение:i18n]]';
  $('apply').hidden=!!state.UpdatingRules;
- $('apply').textContent=state.RetryRules?'Повторить':'Переподключить';
+ $('apply').textContent=state.RetryRules?'[[i18n:Повторить:i18n]]':'[[i18n:Переподключить:i18n]]';
  $('apply').disabled=!['online','offline','conflict'].includes(state.Status);
  $('pendingHint').hidden=!state.Pending;
  if($('diagnosis').open){
@@ -290,19 +290,19 @@ function render(){
  }
  if($('diagnosis').open&&$('report').dataset.asked){
    $('report').hidden=false;
-   $('report').textContent=state.Monitoring?($('report').dataset.asked==='vless'?'Проверяем профиль VLESS…':$('ssh').checked?'Ждём ответ SSH…':'Проверяем…'):state.Report;
+   $('report').textContent=state.Monitoring?($('report').dataset.asked==='vless'?'[[i18n:Проверяем профиль VLESS…:i18n]]':$('ssh').checked?'[[i18n:Ждём ответ SSH…:i18n]]':'[[i18n:Проверяем…:i18n]]'):state.Report;
  }
  const values=state.Rules||[];const key=JSON.stringify(values);
  if(key===prevRules)return;prevRules=key;
  $('count').textContent=values.length;
  const list=$('list'),scroll=list.scrollTop;list.replaceChildren();
- if(!values.length){const el=document.createElement('div');el.id='empty';el.innerHTML='<svg><use href="#branch"/></svg><span>Исключений пока нет</span>';list.append(el)}
+ if(!values.length){const el=document.createElement('div');el.id='empty';el.innerHTML='<svg><use href="#branch"/></svg><span>[[i18n:Исключений пока нет:i18n]]</span>';list.append(el)}
  values.forEach(value=>{
   const row=document.createElement('div');row.className='entry';
-  row.innerHTML='<svg><use href="#globe"/></svg><span></span><button class="icon danger" title="Удалить исключение"><svg><use href="#close"/></svg></button>';
+  row.innerHTML='<svg><use href="#globe"/></svg><span></span><button class="icon danger" title="[[i18n:Удалить исключение:i18n]]"><svg><use href="#close"/></svg></button>';
   row.querySelector('span').textContent=value;
   if(value.includes(':')||/^[0-9./]+$/.test(value))row.querySelector('use').setAttribute('href','#serverIcon');
-  const b=row.querySelector('button');b.setAttribute('aria-label','Удалить '+value);
+  const b=row.querySelector('button');b.setAttribute('aria-label','[[i18n:Удалить:i18n]] '+value);
   b.onclick=run(()=>send('rules',{Rules:state.Rules.filter(v=>v!==value)}));
   list.append(row);
  });list.scrollTop=scroll;
@@ -312,14 +312,14 @@ function showAdd(edit=false){
  const p=edit?current():null, locked=state.Status!=='off'||state.Monitoring;
  editID=p?.ID||'';fileValue=initialText='';
  $('profileForm').reset();$('profileError').hidden=true;
- $('profileTitle').textContent=p?'Редактировать профиль':'Добавить профиль';
+ $('profileTitle').textContent=p?'[[i18n:Редактировать профиль:i18n]]':'[[i18n:Добавить профиль:i18n]]';
  $('name').value=p?.Name||'';$('addHelp').hidden=$('providerHelp').hidden=!!p;
  $('editHelp').hidden=!p;
- $('editHelp').textContent=locked?'Сейчас можно изменить название. Чтобы заменить ключи, отключите VPN и завершите проверку.':'Чтобы сохранить ключи, оставьте поле пустым. Для замены вставьте новую ссылку или выберите файл.';
+ $('editHelp').textContent=locked?'[[i18n:Сейчас можно изменить название. Чтобы заменить ключи, отключите VPN и завершите проверку.:i18n]]':'[[i18n:Чтобы сохранить ключи, оставьте поле пустым. Для замены вставьте новую ссылку или выберите файл.:i18n]]';
  $('credentials').hidden=!!p&&locked;
- $('secret').placeholder=p?'Оставить текущие данные':'vless://…';
+ $('secret').placeholder=p?'[[i18n:Оставить текущие данные:i18n]]':'vless://…';
  $('secret').hidden=false;$('profileText').hidden=true;$('revealProfile').hidden=!p;
- $('pick').querySelector('span').textContent='Выбрать .conf или .txt';
+ $('pick').querySelector('span').textContent='[[i18n:Выбрать .conf или .txt:i18n]]';
  $('add').showModal();$(p?'name':'secret').focus()
 }
 $('revealProfile').onclick=run(async()=>{
@@ -327,7 +327,7 @@ $('revealProfile').onclick=run(async()=>{
  if(!$('add').open||id!==editID)return;
  initialText=result.ProfileText;$('profileText').value=initialText;
  $('secret').hidden=$('revealProfile').hidden=true;$('profileText').hidden=false;
- $('editHelp').textContent='Видны секретные ключи. Не показывайте это окно другим людям.';$('profileText').focus()
+ $('editHelp').textContent='[[i18n:Видны секретные ключи. Не показывайте это окно другим людям.:i18n]]';$('profileText').focus()
 });
 $('main').onclick=run(async()=>{if(!current())showAdd();else await send(state.Status==='off'?'connect':'stop')});
 $('module').onclick=run(async()=>{
@@ -337,13 +337,13 @@ $('module').onclick=run(async()=>{
 });
 for(const action of ['installModule','removeModule'])$(action).onclick=run(async()=>{
  $('moduleError').hidden=true;
- $('moduleState').textContent=action==='removeModule'?'Удаляем службу…':'Устанавливаем и проверяем службу…';
+ $('moduleState').textContent=action==='removeModule'?'[[i18n:Удаляем службу…:i18n]]':'[[i18n:Устанавливаем и проверяем службу…:i18n]]';
  $('installModule').disabled=$('removeModule').disabled=true;
  try{await send(action)}finally{render()}
 });
 $('addProfile').onclick=()=>showAdd();
 $('editProfile').onclick=()=>showAdd(true);
-$('removeProfile').onclick=()=>{$('removal').textContent='Профиль «'+current().Name+'» и его ключ будут удалены с этого компьютера. Список исключений сохранится.';$('remove').showModal()};
+$('removeProfile').onclick=()=>{$('removal').textContent='[[i18n:Профиль «:i18n]]'+current().Name+'[[i18n:» и его ключ будут удалены с этого компьютера. Список исключений сохранится.:i18n]]';$('remove').showModal()};
 $('confirm').onclick=run(async()=>{$('remove').close();await send('remove',{Value:state.Selected})});
 $('enabledProfile').onchange=run(()=>send('active',{ID:state.Selected,Value:$('enabledProfile').checked?'yes':'no'}));
 $('select').onchange=run(()=>send('select',{Value:$('select').value}));
@@ -354,7 +354,7 @@ $('ssh').onchange=()=>{
  const ssh=$('ssh').checked;
  resetReport();$('portRow').hidden=!ssh;$('sshPort').disabled=!ssh;
  $('routeInfo').hidden=ssh;$('sshInfo').hidden=!ssh;
- $('target').placeholder=ssh?'Сервер или IP без логина':'Домен или IP';
+ $('target').placeholder=ssh?'[[i18n:Сервер или IP без логина:i18n]]':'[[i18n:Домен или IP:i18n]]';
 };
 $('target').oninput=$('sshPort').oninput=resetReport;
 $('inspect').onclick=()=>{$('ssh').checked=false;$('ssh').onchange();$('diagnosis').showModal();render();$('target').focus()};
@@ -371,20 +371,20 @@ for(const b of document.querySelectorAll('.cancel'))b.onclick=()=>b.closest('dia
 for(const b of document.querySelectorAll('.account'))b.onclick=run(()=>send('account'));
 $('pick').onclick=()=>{$('file').value='';$('file').click()};
 $('file').onchange=run(async()=>{
- const f=$('file').files[0];if(!f)return;if(f.size>65536)throw Error('Размер файла превышает 64 КБ.');
+ const f=$('file').files[0];if(!f)return;if(f.size>65536)throw Error('[[i18n:Размер файла превышает 64 КБ.:i18n]]');
  const id=editID,value=await f.text();if(!$('add').open||editID!==id)return;
- if(!value.trim())throw Error('Выберите непустой файл.');
- fileValue=value;$('secret').value='********';$('pick').querySelector('span').textContent='Выбрать другой файл';
+ if(!value.trim())throw Error('[[i18n:Выберите непустой файл.:i18n]]');
+ fileValue=value;$('secret').value='********';$('pick').querySelector('span').textContent='[[i18n:Выбрать другой файл:i18n]]';
  $('revealProfile').hidden=true;if(!$('profileText').hidden)$('profileText').value=value;
  if(!$('name').value&&f.name.toLowerCase().endsWith('.conf'))$('name').value=f.name.slice(0,-5);
 });
-$('secret').oninput=()=>{fileValue='';$('revealProfile').hidden=!editID||!!$('secret').value;$('pick').querySelector('span').textContent='Выбрать .conf или .txt'};
+$('secret').oninput=()=>{fileValue='';$('revealProfile').hidden=!editID||!!$('secret').value;$('pick').querySelector('span').textContent='[[i18n:Выбрать .conf или .txt:i18n]]'};
 $('secret').onpaste=e=>{const value=e.clipboardData.getData('text');if(value.includes('\n')){e.preventDefault();fileValue=value.trim();$('secret').value='********'}};
 $('add').onclose=()=>{editID=fileValue=initialText='';$('secret').value=$('profileText').value='';$('file').value=''};
 $('profileForm').onsubmit=run(async()=>{
  let value=fileValue||$('secret').value.trim();
  if(!$('profileText').hidden){
-   const text=$('profileText').value.trim();if(!text)throw Error('Введите данные профиля.');
+   const text=$('profileText').value.trim();if(!text)throw Error('[[i18n:Введите данные профиля.:i18n]]');
    value=text===initialText.trim()?'':text;
  }
  await send(editID?'edit':'add',{ID:editID,Name:$('name').value,Value:value});$('add').close()
@@ -414,8 +414,8 @@ field.addEventListener('copy',e=>{
 function editChanged(){
  const n=field.value.split(/[\s,;]+/).filter(Boolean).length,clear=!n&&!!state.Rules?.length;
  field.removeAttribute('aria-invalid');$('editError').hidden=true;
- $('copyRules').disabled=!n;$('editStatus').textContent=clear?'Список будет очищен':n+' / 2 000';
- $('saveRules').textContent=clear?'Очистить список':'Сохранить';$('saveRules').classList.toggle('redBtn',clear);
+ $('copyRules').disabled=!n;$('editStatus').textContent=clear?'[[i18n:Список будет очищен:i18n]]':n+' / 2 000';
+ $('saveRules').textContent=clear?'[[i18n:Очистить список:i18n]]':'[[i18n:Сохранить:i18n]]';$('saveRules').classList.toggle('redBtn',clear);
 }
 $('editRules').onclick=()=>{
  field.value=(state.Rules||[]).join('\n');editChanged();$('editor').showModal();
@@ -431,8 +431,8 @@ $('copyRules').onclick=run(async()=>{
  if(!copied&&navigator.clipboard?.writeText){
   try{await navigator.clipboard.writeText(field.value);copied=true}catch{}
  }
- if(!copied){$('editStatus').textContent='Нажмите ⌘C или Ctrl+C';return}
- field.setSelectionRange(start,end);field.scrollTop=top;$('editStatus').textContent='Скопировано';
+ if(!copied){$('editStatus').textContent='[[i18n:Нажмите ⌘C или Ctrl+C:i18n]]';return}
+ field.setSelectionRange(start,end);field.scrollTop=top;$('editStatus').textContent='[[i18n:Скопировано:i18n]]';
 });
 $('editorForm').onsubmit=run(async()=>{
  await send('rules',{Rules:field.value.split('\n')});

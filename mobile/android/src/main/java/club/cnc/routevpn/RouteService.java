@@ -12,14 +12,14 @@ import org.json.JSONObject;
 
 public final class RouteService extends VpnService {
     static final String STOP = "club.cnc.routevpn.STOP", UPDATE = "club.cnc.routevpn.UPDATE";
-    static volatile String status = "VPN выключен";
+    static volatile String status = RouteText.t("VPN выключен");
     static volatile boolean active, ready;
     static volatile String checkingID;
     // Written and consumed on the main thread, including after a quick disconnect.
     static String winner;
     static long selectionVersion;
-    static final String NO_ACTIVE = "Включите хотя бы один профиль.";
-    static final String EXHAUSTED = "За два круга подключиться не удалось. VPN выключен.";
+    static final String NO_ACTIVE = RouteText.t("Включите хотя бы один профиль.");
+    static final String EXHAUSTED = RouteText.t("За два круга подключиться не удалось. VPN выключен.");
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService tasks = Executors.newSingleThreadExecutor();
@@ -79,14 +79,14 @@ public final class RouteService extends VpnService {
         PendingIntent stop = PendingIntent.getService(this,1,new Intent(this,RouteService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);
         Notification note = new Notification.Builder(this,"vpn").setSmallIcon(android.R.drawable.ic_lock_lock)
                 .setContentTitle("RouteVPN").setContentText(label).setContentIntent(open).setOngoing(true)
-                .addAction(new Notification.Action.Builder(null,"Отключить",stop).build()).build();
+                .addAction(new Notification.Action.Builder(null,RouteText.t("Отключить"),stop).build()).build();
         startForeground(2,note);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         String action = intent == null ? null : intent.getAction();
         if (STOP.equals(action)) {
-            disconnect("VPN выключен");
+            disconnect(RouteText.t("VPN выключен"));
             return START_NOT_STICKY;
         }
         if (UPDATE.equals(action)) {
@@ -94,18 +94,18 @@ public final class RouteService extends VpnService {
             if (s == null) stopSelf();
             else if (ready) tasks.execute(() -> {
                 try { s.update(Store.read(this).optString("Rules")); }
-                catch (Exception e) { fail(s, "Не удалось передать маршруты"); }
+                catch (Exception e) { fail(s, RouteText.t("Не удалось передать маршруты")); }
             });
             return START_NOT_STICKY;
         }
         if (current != null) return START_NOT_STICKY;
         Session s = new Session();
         current = s;
-        status = "Подключение…";
+        status = RouteText.t("Подключение…");
         ready = false;
         active = true;
         try { foreground(status); }
-        catch (Exception e) { disconnect("Нет разрешения на запуск VPN"); return START_NOT_STICKY; }
+        catch (Exception e) { disconnect(RouteText.t("Нет разрешения на запуск VPN")); return START_NOT_STICKY; }
         tasks.execute(() -> startTunnel(s));
         return START_NOT_STICKY;
     }
@@ -132,7 +132,7 @@ public final class RouteService extends VpnService {
                 main.post(() -> {
                     if (s != current) return;
                     checkingID = id;
-                    status = "Круг "+round+"/2 · "+position+" из "+total;
+                    status = String.format(RouteText.t("Круг %d/2 · %d из %d"),round,position,total);
                     foreground(status);
                 });
                 Core worker = new Core(this,"connect");
@@ -163,10 +163,10 @@ public final class RouteService extends VpnService {
                 selectionVersion++;
                 checkingID = null;
                 ready = true;
-                status = "Туннель включён";
+                status = RouteText.t("Туннель включён");
                 foreground(status);
             });
-        } catch (Exception e) { fail(s,"Не удалось запустить VPN"); }
+        } catch (Exception e) { fail(s,RouteText.t("Не удалось запустить VPN")); }
     }
 
     private void upload(Session s, ParcelFileDescriptor tun, Core c) {
@@ -183,7 +183,7 @@ public final class RouteService extends VpnService {
                 if (n < 0) throw new EOFException();
                 if (n > 0 && !s.closed) c.send(data,n);
             }
-        } catch (Exception e) { fail(s,"Ввод пакетов VPN остановлен"); }
+        } catch (Exception e) { fail(s,RouteText.t("Ввод пакетов VPN остановлен")); }
     }
 
     private void download(Session s, ParcelFileDescriptor tun, Core c) {
@@ -194,11 +194,11 @@ public final class RouteService extends VpnService {
                 if (s.closed) return;
                 if (packet.length == 1) {
                     main.post(() -> {
-                        if (s == current) status = packet[0] == 2 ? "Туннель включён" : "Маршруты не обновлены";
+                        if (s == current) status = packet[0] == 2 ? RouteText.t("Туннель включён") : RouteText.t("Маршруты не обновлены");
                     });
                 } else out.write(packet);
             }
-        } catch (Exception e) { fail(s,"Сетевой модуль остановлен"); }
+        } catch (Exception e) { fail(s,RouteText.t("Сетевой модуль остановлен")); }
     }
 
     private void fail(Session s,String message) {
@@ -225,11 +225,11 @@ public final class RouteService extends VpnService {
 
     @Override public void onRevoke() {
         Session s = current;
-        main.post(() -> { if (current == s) disconnect("Разрешение VPN отозвано"); });
+        main.post(() -> { if (current == s) disconnect(RouteText.t("Разрешение VPN отозвано")); });
     }
 
     @Override public void onDestroy() {
-        if (current != null) release("VPN выключен");
+        if (current != null) release(RouteText.t("VPN выключен"));
         tasks.shutdownNow();
         super.onDestroy();
     }

@@ -3,6 +3,17 @@
 #import <Security/Security.h>
 #import "_cgo_export.h"
 
+char *uiLanguage(void) {
+    @autoreleasepool { return strdup(NSLocale.preferredLanguages.firstObject.UTF8String ?: "en"); }
+}
+
+static NSString *RVLabel(NSString *key) {
+    char *s = routeLabel((char *)key.UTF8String);
+    NSString *label = [NSString stringWithUTF8String:s];
+    free(s);
+    return label;
+}
+
 static NSMutableDictionary *item(const char *ident) {
     return [NSMutableDictionary dictionaryWithDictionary:@{
         (id)kSecClass:(id)kSecClassGenericPassword,
@@ -79,7 +90,7 @@ void alertUser(const char *message) {
     NSString *status=[NSJSONSerialization JSONObjectWithData:[answer dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil][@"State"][@"Status"];
     BOOL online=[status isEqualToString:@"online"];
     self.tray.button.image=[NSImage imageWithSystemSymbolName:online ? @"lock.shield.fill" : @"shield" accessibilityDescription:@"RouteVPN"];
-    self.tray.button.toolTip=online ? @"RouteVPN • Подключено" : @"RouteVPN";
+    self.tray.button.toolTip=online ? RVLabel(@"RouteVPN • Подключено") : @"RouteVPN";
     reply(answer,nil);
 }
 - (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
@@ -102,29 +113,29 @@ void windowRun(const char *html) {
         NSMenu *menu=[NSMenu new];app.mainMenu=menu;
         NSMenu *main=[[NSMenu alloc] initWithTitle:@"RouteVPN"];
         [menu addItemWithTitle:@"RouteVPN" action:nil keyEquivalent:@""].submenu=main;
-        [main addItemWithTitle:@"Настроить сетевой модуль…" action:@selector(installService:) keyEquivalent:@""].target=delegate;
-        [main addItemWithTitle:@"Удалить сетевой модуль…" action:@selector(uninstallService:) keyEquivalent:@""].target=delegate;
+        [main addItemWithTitle:RVLabel(@"Настроить сетевой модуль…") action:@selector(installService:) keyEquivalent:@""].target=delegate;
+        [main addItemWithTitle:RVLabel(@"Удалить сетевой модуль…") action:@selector(uninstallService:) keyEquivalent:@""].target=delegate;
         [main addItem:[NSMenuItem separatorItem]];
-        [main addItemWithTitle:@"Скрыть RouteVPN" action:@selector(hide:) keyEquivalent:@"h"];
-        [main addItemWithTitle:@"Завершить RouteVPN" action:@selector(terminate:) keyEquivalent:@"q"];
-        NSMenu *edit=[[NSMenu alloc] initWithTitle:@"Правка"];
-        [menu addItemWithTitle:@"Правка" action:nil keyEquivalent:@""].submenu=edit;
-        [edit addItemWithTitle:@"Отменить" action:@selector(undo:) keyEquivalent:@"z"];
-        [edit addItemWithTitle:@"Вырезать" action:@selector(cut:) keyEquivalent:@"x"];
-        [edit addItemWithTitle:@"Копировать" action:@selector(copy:) keyEquivalent:@"c"];
-        [edit addItemWithTitle:@"Вставить" action:@selector(paste:) keyEquivalent:@"v"];
-        [edit addItemWithTitle:@"Выделить всё" action:@selector(selectAll:) keyEquivalent:@"a"];
-        [edit addItemWithTitle:@"Выбрать всё" action:@selector(selectAll:) keyEquivalent:@"a"];
-        NSMenu *wnd=[[NSMenu alloc] initWithTitle:@"Окно"];
-        [menu addItemWithTitle:@"Окно" action:nil keyEquivalent:@""].submenu=wnd;
-        [wnd addItemWithTitle:@"Свернуть" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
-        [wnd addItemWithTitle:@"Закрыть" action:@selector(performClose:) keyEquivalent:@"w"];
-        [wnd addItemWithTitle:@"Показать RouteVPN" action:@selector(showWindow:) keyEquivalent:@"1"].target=delegate;
+        [main addItemWithTitle:RVLabel(@"Скрыть RouteVPN") action:@selector(hide:) keyEquivalent:@"h"];
+        [main addItemWithTitle:RVLabel(@"Завершить RouteVPN") action:@selector(terminate:) keyEquivalent:@"q"];
+        NSMenu *edit=[[NSMenu alloc] initWithTitle:RVLabel(@"Правка")];
+        [menu addItemWithTitle:RVLabel(@"Правка") action:nil keyEquivalent:@""].submenu=edit;
+        [edit addItemWithTitle:RVLabel(@"Отменить действие") action:@selector(undo:) keyEquivalent:@"z"];
+        [edit addItemWithTitle:RVLabel(@"Вырезать") action:@selector(cut:) keyEquivalent:@"x"];
+        [edit addItemWithTitle:RVLabel(@"Копировать") action:@selector(copy:) keyEquivalent:@"c"];
+        [edit addItemWithTitle:RVLabel(@"Вставить") action:@selector(paste:) keyEquivalent:@"v"];
+        [edit addItemWithTitle:RVLabel(@"Выделить всё") action:@selector(selectAll:) keyEquivalent:@"a"];
+        [edit addItemWithTitle:RVLabel(@"Выбрать всё") action:@selector(selectAll:) keyEquivalent:@"a"];
+        NSMenu *wnd=[[NSMenu alloc] initWithTitle:RVLabel(@"Окно")];
+        [menu addItemWithTitle:RVLabel(@"Окно") action:nil keyEquivalent:@""].submenu=wnd;
+        [wnd addItemWithTitle:RVLabel(@"Свернуть") action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+        [wnd addItemWithTitle:RVLabel(@"Закрыть") action:@selector(performClose:) keyEquivalent:@"w"];
+        [wnd addItemWithTitle:RVLabel(@"Показать RouteVPN") action:@selector(showWindow:) keyEquivalent:@"1"].target=delegate;
         delegate.tray=[[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
         delegate.tray.button.image=[NSImage imageWithSystemSymbolName:@"shield" accessibilityDescription:@"RouteVPN"];
         NSMenu *tray=[NSMenu new];
-        [tray addItemWithTitle:@"Показать RouteVPN" action:@selector(showWindow:) keyEquivalent:@""].target=delegate;
-        [tray addItemWithTitle:@"Завершить RouteVPN" action:@selector(terminate:) keyEquivalent:@""];
+        [tray addItemWithTitle:RVLabel(@"Показать RouteVPN") action:@selector(showWindow:) keyEquivalent:@""].target=delegate;
+        [tray addItemWithTitle:RVLabel(@"Завершить RouteVPN") action:@selector(terminate:) keyEquivalent:@""];
         delegate.tray.menu=tray;
         NSRect size=NSMakeRect(0,0,516,660);
         NSWindow *win=[[NSWindow alloc] initWithContentRect:size styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];

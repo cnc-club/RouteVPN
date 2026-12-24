@@ -15,15 +15,15 @@ import NetworkExtension
     var running: Bool { ![.invalid, .disconnected].contains(status) }
     var starting: Bool { running && status != .connected }
     var profileName: String {
-        guard let selected = library.selected else { return "VLESS или WireGuard" }
-        return selected.active ? selected.name : selected.name + " · выкл."
+        guard let selected = library.selected else { return NSLocalizedString("VLESS или WireGuard", comment: "") }
+        return selected.active ? selected.name : selected.name + " " + NSLocalizedString("· выкл.", comment: "")
     }
     var statusLabel: String {
         switch status {
-        case .connected: return "Туннель включён"
-        case .connecting, .reasserting: return "Подключение…"
-        case .disconnecting: return "Отключение…"
-        default: return "VPN выключен"
+        case .connected: return NSLocalizedString("Туннель включён", comment: "")
+        case .connecting, .reasserting: return NSLocalizedString("Подключение…", comment: "")
+        case .disconnecting: return NSLocalizedString("Отключение…", comment: "")
+        default: return NSLocalizedString("VPN выключен", comment: "")
         }
     }
 
@@ -84,7 +84,7 @@ import NetworkExtension
         var next = library
         try next.put(entry, choose: !editing && !running)
         try commit(next)
-        notice = running ? "Профиль добавлен. Для переключения отключите VPN." : "Профиль сохранён"
+        notice = running ? NSLocalizedString("Профиль добавлен. Для переключения отключите VPN.", comment: "") : NSLocalizedString("Профиль сохранён", comment: "")
     }
 
     func remove(_ id: UUID) throws {
@@ -143,12 +143,12 @@ import NetworkExtension
     func saveRules() {
         do {
             try commitRules()
-            guard running else { notice = "Сохранено"; return }
+            guard running else { notice = NSLocalizedString("Сохранено", comment: ""); return }
             guard let connection = manager?.connection as? NETunnelProviderSession else { throw Failure.update }
-            notice = "Обновляем маршруты…"
+            notice = NSLocalizedString("Обновляем маршруты…", comment: "")
             try connection.sendProviderMessage(Data("update".utf8)) { [weak self] answer in
                 Task { @MainActor in
-                    self?.notice = answer == Data([1]) ? "Маршруты обновлены" : Failure.update.localizedDescription
+                    self?.notice = answer == Data([1]) ? NSLocalizedString("Маршруты обновлены", comment: "") : Failure.update.localizedDescription
                 }
             }
         } catch { notice = error.localizedDescription }
@@ -180,31 +180,31 @@ private enum ProfilePage { case list, manual, scanner }
                             Button {
                                 modal = model.library.selected == nil ? .scanner : .list
                             } label: {
-                                if model.library.selected == nil { Label("QR-код", systemImage: "qrcode.viewfinder") }
-                                else { Label("Профили", systemImage: "chevron.down") }
+                                if model.library.selected == nil { Label(NSLocalizedString("QR-код", comment: ""), systemImage: "qrcode.viewfinder") }
+                                else { Label(NSLocalizedString("Профили", comment: ""), systemImage: "chevron.down") }
                             }.buttonStyle(.bordered).disabled(model.busy || model.starting)
                         }
                         Button {
                             if model.library.selected == nil && !model.running { modal = .manual }
                             else { Task { await model.toggle() } }
                         } label: {
-                            Text(model.running ? "Отключить" : model.library.selected == nil ? "Добавить профиль" : "Подключить")
+                            Text(model.running ? NSLocalizedString("Отключить", comment: "") : model.library.selected == nil ? NSLocalizedString("Добавить профиль", comment: "") : NSLocalizedString("Подключить", comment: ""))
                                 .fontWeight(.semibold).frame(maxWidth: .infinity).padding(14)
                                 .foregroundColor(navy).background(mint, in: RoundedRectangle(cornerRadius: 12))
                         }.buttonStyle(.plain).disabled(model.busy)
                     }.padding(20).foregroundColor(.white).background(navy, in: RoundedRectangle(cornerRadius: 21))
                     if !model.notice.isEmpty { Text(model.notice).font(.subheadline).foregroundStyle(.secondary) }
-                    Toggle("Только IPv4", isOn: Binding(get: { !model.library.allowIPv6 }, set: model.setIPv4))
+                    Toggle(NSLocalizedString("Только IPv4", comment: ""), isOn: Binding(get: { !model.library.allowIPv6 }, set: model.setIPv4))
                         .disabled(model.busy || model.running)
                     GroupBox {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Без VPN").font(.headline)
-                            Text("Один адрес на строку. Список общий для всех профилей.")
+                            Text(NSLocalizedString("Без VPN", comment: "")).font(.headline)
+                            Text(NSLocalizedString("Один адрес на строку. Список общий для всех профилей.", comment: ""))
                                 .font(.subheadline).foregroundStyle(.secondary)
                             TextEditor(text: $model.rules).font(.system(.body, design: .monospaced))
                                 .frame(minHeight: 140).autocorrectionDisabled()
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.25)))
-                            Button("Сохранить изменения") { model.saveRules() }
+                            Button(NSLocalizedString("Сохранить изменения", comment: "")) { model.saveRules() }
                                 .buttonStyle(.borderedProminent).disabled(model.busy || model.starting || model.library.selected == nil)
                         }.padding(6)
                     }
@@ -251,12 +251,12 @@ private struct ProfileSheet: View {
                 case .manual: form
                 case .scanner:
                     QRScanner { entry in edit(entry, scanned: true) }
-                        .navigationTitle("Сканировать QR")
+                        .navigationTitle(NSLocalizedString("Сканировать QR", comment: ""))
                 }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(page == .list ? "Готово" : "Отмена") {
+                    Button(page == .list ? NSLocalizedString("Готово", comment: "") : NSLocalizedString("Отмена", comment: "")) {
                         if page == .list || model.library.profiles.isEmpty { dismiss() }
                         else { visible = false; page = .list; errorText = "" }
                     }
@@ -269,14 +269,14 @@ private struct ProfileSheet: View {
     private var profileList: some View {
         List {
             Section {
-                Button { edit(SavedProfile()) } label: { Label("Добавить вручную", systemImage: "plus") }
-                Button { page = .scanner } label: { Label("Сканировать QR-код", systemImage: "qrcode.viewfinder") }
+                Button { edit(SavedProfile()) } label: { Label(NSLocalizedString("Добавить вручную", comment: ""), systemImage: "plus") }
+                Button { page = .scanner } label: { Label(NSLocalizedString("Сканировать QR-код", comment: ""), systemImage: "qrcode.viewfinder") }
             }.disabled(model.busy || model.starting)
             if model.running {
-                Text("Для переключения или изменения профиля отключите VPN.")
+                Text(NSLocalizedString("Для переключения или изменения профиля отключите VPN.", comment: ""))
                     .font(.subheadline).foregroundStyle(.secondary)
             } else {
-                Text("Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз.")
+                Text(NSLocalizedString("Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз.", comment: ""))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             ForEach(model.library.profiles) { item in
@@ -294,7 +294,7 @@ private struct ProfileSheet: View {
                             Spacer()
                         }.contentShape(Rectangle())
                     }
-                    Toggle("Пробовать профиль \(item.name)", isOn: Binding(
+                    Toggle(String(format: NSLocalizedString("Пробовать профиль %@", comment: ""), item.name), isOn: Binding(
                         get: { item.active },
                         set: { value in
                             do { try model.setActive(item.id, value); errorText = "" }
@@ -302,42 +302,42 @@ private struct ProfileSheet: View {
                         }
                     )).labelsHidden().toggleStyle(.switch)
                     Button { edit(item) } label: { Image(systemName: "pencil").frame(width: 44, height: 44) }
-                        .accessibilityLabel("Изменить профиль \(item.name)")
+                        .accessibilityLabel(String(format: NSLocalizedString("Изменить профиль %@", comment: ""), item.name))
                 }.buttonStyle(.borderless).disabled(model.running || model.busy)
             }
             if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
-        }.navigationTitle("Профили")
+        }.navigationTitle(NSLocalizedString("Профили", comment: ""))
     }
 
     private var form: some View {
         Form {
-            TextField("Название", text: $draft.name)
-            Section("Ссылка VLESS или текст WireGuard") {
-                if fromScan { Text("QR-код прочитан. Проверьте профиль перед сохранением.").font(.subheadline) }
+            TextField(NSLocalizedString("Название", comment: ""), text: $draft.name)
+            Section(NSLocalizedString("Ссылка VLESS или текст WireGuard", comment: "")) {
+                if fromScan { Text(NSLocalizedString("QR-код прочитан. Проверьте профиль перед сохранением.", comment: "")).font(.subheadline) }
                 if visible && phase == .active {
                     TextEditor(text: $draft.profile).font(.system(.body, design: .monospaced))
                         .autocorrectionDisabled().frame(minHeight: 180).privacySensitive()
                 } else {
                     SecureField("vless://…", text: $draft.profile).privacySensitive()
                 }
-                Toggle("Показать данные профиля", isOn: $visible)
+                Toggle(NSLocalizedString("Показать данные профиля", comment: ""), isOn: $visible)
             }
             if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
             if editing {
-                Button("Удалить профиль", role: .destructive) { confirmDelete = true }
+                Button(NSLocalizedString("Удалить профиль", comment: ""), role: .destructive) { confirmDelete = true }
                     .disabled(model.running)
-                    .confirmationDialog("Удалить профиль?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button("Удалить", role: .destructive) {
+                    .confirmationDialog(NSLocalizedString("Удалить профиль?", comment: ""), isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button(NSLocalizedString("Удалить", comment: ""), role: .destructive) {
                             do { try model.remove(draft.id); dismiss() }
                             catch { errorText = error.localizedDescription }
                         }
                     }
             }
         }
-        .navigationTitle(editing ? "Изменить профиль" : "Новый профиль")
+        .navigationTitle(editing ? NSLocalizedString("Изменить профиль", comment: "") : NSLocalizedString("Новый профиль", comment: ""))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Сохранить") {
+                Button(NSLocalizedString("Сохранить", comment: "")) {
                     do { try model.saveProfile(draft); dismiss() }
                     catch { errorText = error.localizedDescription }
                 }.disabled(model.busy || (editing && model.running))

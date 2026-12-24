@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"routevpn/internal/control"
+	"routevpn/internal/locale"
 	"routevpn/internal/tunnel"
 )
 
@@ -35,7 +36,7 @@ func windowHTML(version, date string) string {
 		"__TOKEN__", nonce,
 		"__APP_VERSION__", html.EscapeString(version),
 		"__BUILD_DATE__", html.EscapeString(date),
-	).Replace(ui)
+	).Replace(locale.Current.UI(strings.Replace(ui, `lang="ru"`, `lang="`+locale.Current.Tag+`"`, 1)))
 }
 
 type Profile struct {
@@ -107,13 +108,18 @@ func main() {
 		return
 	}
 	runtime.LockOSThread()
+	lang := os.Getenv("ROUTEVPN_LANG")
+	if lang == "" {
+		lang = systemLanguage()
+	}
+	locale.Current = locale.New(lang)
 	if len(os.Args) == 2 && serviceCommand(os.Args[1]) {
 		return
 	}
 	if len(os.Args) == 2 && (os.Args[1] == "--enable-login" || os.Args[1] == "--login-status") {
 		if os.Args[1] == "--enable-login" {
 			if err := setLogin(true); err != nil {
-				println(err.Error())
+				println(locale.Current.Message(err.Error()))
 				os.Exit(1)
 			}
 		}
@@ -541,6 +547,10 @@ func dispatch(input string) string {
 		}
 	}
 	r.State = app.State
+	// Only translate the outgoing copy, never saved settings, keys or profile names.
+	r.Error = locale.Current.Message(r.Error)
+	r.State.Report = locale.Current.Message(r.State.Report)
+	r.State.Message = locale.Current.Message(r.State.Message)
 	b, _ := json.Marshal(r)
 	return string(b)
 }
@@ -657,7 +667,7 @@ attempts:
 			a.Unlock()
 			return ""
 		}
-		a.Attempt = fmt.Sprintf("Круг %d/2 · %d из %d · %s", i/len(candidates)+1, i%len(candidates)+1, len(candidates), p.Name)
+		a.Attempt = fmt.Sprintf(locale.T("Круг %d/2 · %d из %d · %s"), i/len(candidates)+1, i%len(candidates)+1, len(candidates), p.Name)
 		allow := s.allowIPv6
 		a.Unlock()
 

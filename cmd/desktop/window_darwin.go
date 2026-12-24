@@ -4,6 +4,7 @@ package main
 #cgo CFLAGS: -mmacosx-version-min=12.5 -Werror=unguarded-availability
 #cgo LDFLAGS: -framework Cocoa -framework WebKit -framework Security -framework ServiceManagement -mmacosx-version-min=12.5
 #include <stdlib.h>
+char *uiLanguage(void);
 void windowRun(const char *html);
 int loginService(int action);
 void alertUser(const char *message);
@@ -23,6 +24,7 @@ import (
 
 	"golang.org/x/sys/unix"
 	"routevpn/internal/control"
+	"routevpn/internal/locale"
 )
 
 func runProfileCheck(context.Context, string, bool) string { return "" }
@@ -66,7 +68,11 @@ func routeDispatch(input *C.char) *C.char { return C.CString(dispatch(C.GoString
 
 func openAccount()          { go exec.Command("/usr/bin/open", "https://my.redshieldvpn.com/").Run() }
 func runWindow(html string) { s := C.CString(html); defer C.free(unsafe.Pointer(s)); C.windowRun(s) }
-func alert(message string)  { s := C.CString(message); defer C.free(unsafe.Pointer(s)); C.alertUser(s) }
+func alert(message string) {
+	s := C.CString(locale.Current.Message(message))
+	defer C.free(unsafe.Pointer(s))
+	C.alertUser(s)
+}
 func putSecret(id, raw string) error {
 	key, val := C.CString(id), C.CString(raw)
 	defer C.free(unsafe.Pointer(key))
@@ -144,4 +150,15 @@ func setLogin(on bool) error {
 		return loginErr
 	}
 	return nil
+}
+
+func systemLanguage() string {
+	lang := C.uiLanguage()
+	defer C.free(unsafe.Pointer(lang))
+	return C.GoString(lang)
+}
+
+//export routeLabel
+func routeLabel(text *C.char) *C.char {
+	return C.CString(locale.T(C.GoString(text)))
 }

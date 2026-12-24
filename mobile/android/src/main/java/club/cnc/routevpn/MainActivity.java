@@ -129,7 +129,7 @@ public final class MainActivity extends Activity {
             settings = Profiles.open(Store.read(this));
             loaded = true;
             showList();
-        } catch (Exception e) { error("Не удалось открыть защищённые настройки."); }
+        } catch (Exception e) { error(RouteText.t("Не удалось открыть защищённые настройки.")); }
     }
 
     private void dashboard(FrameLayout root) {
@@ -144,7 +144,7 @@ public final class MainActivity extends Activity {
         LinearLayout title = row(page);
         expand(text(title,"RouteVPN",25,NAVY));
         ipv4 = new Switch(this);
-        ipv4.setText("Только IPv4");
+        ipv4.setText(RouteText.t("Только IPv4"));
         ipv4.setTextSize(14);
         ipv4.setSwitchPadding(dp(8));
         ipv4.setTextColor(GRAY);
@@ -166,12 +166,12 @@ public final class MainActivity extends Activity {
         profile.setSingleLine(true);
         profile.setEllipsize(TextUtils.TruncateAt.END);
         profile.setLayoutParams(size(FILL,AUTO,0));
-        edit = button(top,"Профили",0xff28466b,WHITE,v -> {
+        edit = button(top,RouteText.t("Профили"),0xff28466b,WHITE,v -> {
             if (Profiles.selected(settings)==null) scanQR();
             else openProfiles();
         });
         info.setOnClickListener(v -> openProfiles());
-        connect = button(hero,"Подключить",GREEN,NAVY,v -> toggle());
+        connect = button(hero,RouteText.t("Подключить"),GREEN,NAVY,v -> toggle());
         connect.setTextSize(17);
         note = text(page,"",14,0xff9b4a27);
         note.setPadding(dp(4),dp(10),dp(4),0);
@@ -179,16 +179,16 @@ public final class MainActivity extends Activity {
 
         LinearLayout bypass = card(page,WHITE);
         LinearLayout head = row(bypass);
-        text(head,"Без VPN",20,NAVY);
+        text(head,RouteText.t("Без VPN"),20,NAVY);
         count = text(head,"",14,BLUE);
         count.setPadding(dp(10),0,0,0);
         expand(count);
-        asText = button(head,"Как текст",PALE,BLUE,v -> openEditor());
-        asText.setContentDescription("Редактировать как текст");
+        asText = button(head,RouteText.t("Как текст"),PALE,BLUE,v -> openEditor());
+        asText.setContentDescription(RouteText.t("Редактировать как текст"));
         LinearLayout entry = row(bypass);
         entry.setPadding(0,dp(14),0,dp(12));
         address = new AddressInput(this,false,value -> paste(address,value));
-        styleInput(address,"Домен, ссылка или IP");
+        styleInput(address,RouteText.t("Домен, ссылка или IP"));
         address.setImeOptions(EditorInfo.IME_ACTION_DONE);
         address.setOnEditorActionListener((v,action,event) -> {
             if (action != EditorInfo.IME_ACTION_DONE) return false;
@@ -199,11 +199,11 @@ public final class MainActivity extends Activity {
         field.weight = 1;
         field.rightMargin = dp(8);
         entry.addView(address,field);
-        add = button(entry,"Добавить",BLUE,WHITE,v -> addAddress());
+        add = button(entry,RouteText.t("Добавить"),BLUE,WHITE,v -> addAddress());
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         bypass.addView(list,size(FILL,AUTO,0));
-        TextView help = text(page,"Изменения применяются к новым соединениям без перезапуска VPN.",14,GRAY);
+        TextView help = text(page,RouteText.t("Изменения применяются к новым соединениям без перезапуска VPN."),14,GRAY);
         help.setPadding(dp(6),dp(14),dp(6),0);
     }
 
@@ -214,29 +214,29 @@ public final class MainActivity extends Activity {
         editor.setPadding(dp(16),dp(14),dp(16),dp(16));
         root.addView(editor);
         LinearLayout top = row(editor);
-        cancel = button(top,"Отмена",Color.TRANSPARENT,BLUE,v -> closeEditor());
-        TextView title = text(top,"Без VPN",18,NAVY);
+        cancel = button(top,RouteText.t("Отмена"),Color.TRANSPARENT,BLUE,v -> closeEditor());
+        TextView title = text(top,RouteText.t("Без VPN"),18,NAVY);
         title.setGravity(Gravity.CENTER);
         expand(title);
-        save = button(top,"Сохранить",BLUE,WHITE,v -> saveText());
-        TextView hint = text(editor,"По одному адресу на строку. Из ссылок останутся только домены.",14,GRAY);
+        save = button(top,RouteText.t("Сохранить"),BLUE,WHITE,v -> saveText());
+        TextView hint = text(editor,RouteText.t("По одному адресу на строку. Из ссылок останутся только домены."),14,GRAY);
         hint.setPadding(dp(4),dp(16),dp(4),dp(14));
         rules = new AddressInput(this,true,value -> paste(rules,value));
         styleInput(rules,"example.org\n*.example.net\n192.0.2.0/24");
         rules.setGravity(Gravity.TOP | Gravity.START);
         rules.setTypeface(Typeface.MONOSPACE);
-        rules.setContentDescription("Список исключений");
+        rules.setContentDescription(RouteText.t("Список исключений"));
         rules.setLineSpacing(dp(5),1f);
         rules.setBackground(bg(WHITE,14));
         rules.setVerticalScrollBarEnabled(true);
         LinearLayout.LayoutParams field = size(FILL,0,0);
         field.weight = 1;
         editor.addView(rules,field);
-        copy = button(editor,"Скопировать всё",WHITE,BLUE,v -> {
+        copy = button(editor,RouteText.t("Скопировать всё"),WHITE,BLUE,v -> {
             String value = rules.getText().toString();
             if (!value.isEmpty()) {
-                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Без VPN",value));
-                if (Build.VERSION.SDK_INT < 33) toast("Скопировано");
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(RouteText.t("Без VPN"),value));
+                if (Build.VERSION.SDK_INT < 33) toast(RouteText.t("Скопировано"));
             }
         });
     }
@@ -252,7 +252,7 @@ public final class MainActivity extends Activity {
         count.setText(String.valueOf(values.size()));
         list.removeAllViews();
         if (values.isEmpty()) {
-            text(list,"Здесь появятся адреса для прямого подключения.",14,GRAY);
+            text(list,RouteText.t("Здесь появятся адреса для прямого подключения."),14,GRAY);
             return;
         }
         for (int i = 0; i < Math.min(values.size(),shown); i++) {
@@ -274,9 +274,9 @@ public final class MainActivity extends Activity {
             });
             remove.setTextSize(23);
             remove.setLayoutParams(size(48,48,0));
-            remove.setContentDescription("Удалить " + item);
+            remove.setContentDescription(RouteText.t("Удалить") + " " + item);
         }
-        if (values.size() > shown) button(list,"Показать ещё",PALE,BLUE,v -> {
+        if (values.size() > shown) button(list,RouteText.t("Показать ещё"),PALE,BLUE,v -> {
             shown += PAGE_SIZE;
             showList();
         });
@@ -322,7 +322,7 @@ public final class MainActivity extends Activity {
     }
     private void extract(String raw, Consumer<String> action) {
         if (!canChange()) return;
-        if (raw.trim().isEmpty()) { toast("Введите домен, IP или подсеть."); return; }
+        if (raw.trim().isEmpty()) { toast(RouteText.t("Введите домен, IP или подсеть.")); return; }
         busy = true;
         render();
         new Thread(() -> {
@@ -335,21 +335,21 @@ public final class MainActivity extends Activity {
                     action.accept(value);
                 });
             } catch (IllegalArgumentException e) { runOnUiThread(() -> failure(e.getMessage())); }
-            catch (Exception e) { runOnUiThread(() -> failure("Не удалось разобрать адреса.")); }
+            catch (Exception e) { runOnUiThread(() -> failure(RouteText.t("Не удалось разобрать адреса."))); }
         },"Extract addresses").start();
     }
 
     private void addAddress() {
         String raw = address.getText().toString().trim();
-        if (raw.isEmpty()) { toast("Введите домен, IP или подсеть."); return; }
+        if (raw.isEmpty()) { toast(RouteText.t("Введите домен, IP или подсеть.")); return; }
         saveRules(raw,true);
     }
     private void saveText() {
         String raw = rules.getText().toString();
         if (raw.trim().isEmpty() && !addresses().isEmpty()) {
-            new AlertDialog.Builder(this).setMessage("Очистить весь список «Без VPN»?")
-                    .setNegativeButton("Отмена",null)
-                    .setPositiveButton("Очистить",(dialog,which) -> saveRules("",false)).show();
+            new AlertDialog.Builder(this).setMessage(RouteText.t("Очистить весь список «Без VPN»?"))
+                    .setNegativeButton(RouteText.t("Отмена"),null)
+                    .setPositiveButton(RouteText.t("Очистить"),(dialog,which) -> saveRules("",false)).show();
         } else saveRules(raw,false);
     }
     private void saveRules(String raw, boolean added) {
@@ -363,7 +363,7 @@ public final class MainActivity extends Activity {
                 combined.addAll(addresses());
                 value = String.join("\n",combined);
                 if (combined.size() > 2000 || value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 512*1024)
-                    throw new IllegalArgumentException("В списке допускается до 2 000 адресов и до 512 КБ.");
+                    throw new IllegalArgumentException(RouteText.t("В списке допускается до 2 000 адресов и до 512 КБ."));
             }
             next.put("Rules",value);
         },() -> {
@@ -375,7 +375,7 @@ public final class MainActivity extends Activity {
             showList();
             if (RouteService.ready) {
                 try { startService(new Intent(this,RouteService.class).setAction(RouteService.UPDATE)); }
-                catch (Exception e) { error("Список сохранён. Переподключите VPN для обновления маршрутов."); }
+                catch (Exception e) { error(RouteText.t("Список сохранён. Переподключите VPN для обновления маршрутов.")); }
             }
         },false);
     }
@@ -405,11 +405,11 @@ public final class MainActivity extends Activity {
         if (checking != null) selected = checking;
         boolean exists = selected!=null;
         status.setText(RouteService.status);
-        String label = exists ? selected.optString("Name","Мой профиль") : "VLESS или WireGuard";
-        profile.setText(exists && !on && selected.optBoolean("Disabled") ? label+" · выкл." : label);
-        connect.setText(on ? "Отключить" : exists ? "Подключить" : "Добавить профиль");
+        String label = exists ? selected.optString("Name",RouteText.t("Мой профиль")) : RouteText.t("VLESS или WireGuard");
+        profile.setText(exists && !on && selected.optBoolean("Disabled") ? label+" " + RouteText.t("· выкл.") : label);
+        connect.setText(on ? RouteText.t("Отключить") : exists ? RouteText.t("Подключить") : RouteText.t("Добавить профиль"));
         enabled(connect,on || loaded && !busy);
-        edit.setText(exists ? "Профили" : "QR-код");
+        edit.setText(exists ? RouteText.t("Профили") : RouteText.t("QR-код"));
         enabled(edit,canChange());
         enabled(scan,canChange());
         enabled(manual,canChange());
@@ -464,16 +464,16 @@ public final class MainActivity extends Activity {
         page.setPadding(dp(16),dp(14),dp(16),dp(24));
         profiles.addView(page,new ScrollView.LayoutParams(FILL,AUTO));
         LinearLayout header = row(page);
-        expand(text(header,"Профили",25,NAVY));
-        button(header,"Назад",WHITE,BLUE,v -> closeProfiles());
+        expand(text(header,RouteText.t("Профили"),25,NAVY));
+        button(header,RouteText.t("Назад"),WHITE,BLUE,v -> closeProfiles());
         LinearLayout actions = row(page);
         actions.setPadding(0,dp(16),0,dp(2));
-        manual = button(actions,"+ Вручную",WHITE,BLUE,v -> editProfile(null,""));
+        manual = button(actions,RouteText.t("+ Вручную"),WHITE,BLUE,v -> editProfile(null,""));
         expand(manual);
         View gap = new View(this);
         actions.addView(gap,size(10,1,0));
-        scan = button(actions,"Сканировать QR",BLUE,WHITE,v -> scanQR());
-        scan.setContentDescription("Сканировать QR-код профиля");
+        scan = button(actions,RouteText.t("Сканировать QR"),BLUE,WHITE,v -> scanQR());
+        scan.setContentDescription(RouteText.t("Сканировать QR-код профиля"));
         profileHint = text(page,"",14,GRAY);
         profileHint.setPadding(dp(6),dp(14),dp(6),0);
         profileRows = card(page,WHITE);
@@ -494,11 +494,11 @@ public final class MainActivity extends Activity {
     private void refreshProfiles() {
         profilePanelActive = RouteService.active;
         profileHint.setText(profilePanelActive
-                ? "Профиль можно добавить сейчас. Для переключения или изменения отключите VPN."
-                : "Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз.");
+                ? RouteText.t("Профиль можно добавить сейчас. Для переключения или изменения отключите VPN.")
+                : RouteText.t("Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз."));
         profileRows.removeAllViews();
         JSONArray items = settings.optJSONArray("Profiles");
-        if (items.length()==0) text(profileRows,"Добавьте VLESS или WireGuard",16,GRAY);
+        if (items.length()==0) text(profileRows,RouteText.t("Добавьте VLESS или WireGuard"),16,GRAY);
         for (int i=0;i<items.length();i++) {
             JSONObject entry = items.optJSONObject(i);
             String id = entry.optString("ID");
@@ -524,8 +524,8 @@ public final class MainActivity extends Activity {
             String name = entry.optString("Name");
             text(label,name,16,NAVY).setTypeface(Typeface.DEFAULT_BOLD);
             String kind = Profiles.kind(entry.optString("Profile"));
-            text(label,kind + (chosen?" · Выбран":""),14,chosen?BLUE:GRAY);
-            line.setContentDescription(name + (chosen?", выбран":", выбрать"));
+            text(label,kind + (chosen?" " + RouteText.t("· Выбран"):""),14,chosen?BLUE:GRAY);
+            line.setContentDescription(name + (chosen?RouteText.t(", выбран"):RouteText.t(", выбрать")));
             line.setOnClickListener(v -> {
                 if (busy || RouteService.active) return;
                 if (chosen) closeProfiles();
@@ -533,7 +533,7 @@ public final class MainActivity extends Activity {
             });
             Switch active = new Switch(this);
             active.setChecked(!entry.optBoolean("Disabled"));
-            active.setContentDescription("Пробовать профиль "+name);
+            active.setContentDescription(RouteText.t("Пробовать профиль") + " "+name);
             enabled(active,!profilePanelActive);
             LinearLayout.LayoutParams toggleSize = size(AUTO,48,0);
             toggleSize.setMarginEnd(dp(10));
@@ -543,8 +543,8 @@ public final class MainActivity extends Activity {
                 boolean disabled = !active.isChecked();
                 store(next -> Profiles.find(next,id).put("Disabled",disabled),this::refreshProfiles,false);
             });
-            Button change = button(line,"Изменить",PALE,BLUE,v -> editProfile(id,""));
-            change.setContentDescription("Изменить профиль "+name);
+            Button change = button(line,RouteText.t("Изменить"),PALE,BLUE,v -> editProfile(id,""));
+            change.setContentDescription(RouteText.t("Изменить профиль") + " "+name);
             enabled(change,!profilePanelActive);
         }
     }
@@ -558,7 +558,7 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(code,permissions,grants);
         if (code!=REQUEST_CAMERA) return;
         if (grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED) openCamera();
-        else toast("Камера недоступна. Добавьте профиль вручную или разрешите камеру в настройках.");
+        else toast(RouteText.t("Камера недоступна. Добавьте профиль вручную или разрешите камеру в настройках."));
     }
     private void openCamera() {
         if (isFinishing() || isDestroyed() || scanner!=null) return;
@@ -567,10 +567,10 @@ public final class MainActivity extends Activity {
         scanner.show();
     }
     private void deleteProfile(String id,AlertDialog editor) {
-        new AlertDialog.Builder(this).setTitle("Удалить профиль?")
-                .setMessage("Восстановить данные можно будет только повторным добавлением.")
-                .setNegativeButton("Отмена",null)
-                .setPositiveButton("Удалить",(d,w) -> {
+        new AlertDialog.Builder(this).setTitle(RouteText.t("Удалить профиль?"))
+                .setMessage(RouteText.t("Восстановить данные можно будет только повторным добавлением."))
+                .setNegativeButton(RouteText.t("Отмена"),null)
+                .setPositiveButton(RouteText.t("Удалить"),(d,w) -> {
                     if (busy || RouteService.active) return;
                     store(next -> Profiles.remove(next,id),() -> {
                         editor.dismiss();
@@ -587,24 +587,24 @@ public final class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(20),dp(8),dp(20),dp(8));
         scroll.addView(content);
-        EditText name = profileField(content,"Название",1,60);
+        EditText name = profileField(content,RouteText.t("Название"),1,60);
         name.setText(entry==null ? Profiles.suggestion(scanned) : entry.optString("Name"));
-        TextView hint = text(content,scanned.isEmpty() ? "Вставьте ссылку VLESS или текст файла WireGuard .conf" :
-                "QR-код прочитан. Проверьте профиль перед сохранением.",14,GRAY);
+        TextView hint = text(content,scanned.isEmpty() ? RouteText.t("Вставьте ссылку VLESS или текст файла WireGuard .conf") :
+                RouteText.t("QR-код прочитан. Проверьте профиль перед сохранением."),14,GRAY);
         hint.setPadding(0,dp(10),0,0);
         EditText secret = profileField(content,"vless://…",4,65536);
         secret.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         secret.setTransformationMethod(PasswordTransformationMethod.getInstance());
         secret.setText(entry==null ? scanned : entry.optString("Profile"));
         CheckBox visible = new CheckBox(this);
-        visible.setText("Показать данные профиля");
+        visible.setText(RouteText.t("Показать данные профиля"));
         content.addView(visible);
         visible.setOnCheckedChangeListener((v,show) -> secret.setTransformationMethod(show ? null : PasswordTransformationMethod.getInstance()));
         reveal = visible;
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle(entry==null ? "Новый профиль" : "Изменить профиль").setView(scroll)
-                .setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null);
-        if (entry!=null) builder.setNeutralButton("Удалить",null);
+                .setTitle(entry==null ? RouteText.t("Новый профиль") : RouteText.t("Изменить профиль")).setView(scroll)
+                .setPositiveButton(RouteText.t("Сохранить"),null).setNegativeButton(RouteText.t("Отмена"),null);
+        if (entry!=null) builder.setNeutralButton(RouteText.t("Удалить"),null);
         AlertDialog dialog = builder.create();
         profileEditor = dialog;
         dialog.setOnDismissListener(d -> {
@@ -621,7 +621,7 @@ public final class MainActivity extends Activity {
             if (!canChange() || (id!=null && RouteService.active)) return;
             String raw = secret.getText().toString().trim();
             String label = name.getText().toString().trim();
-            if (raw.isEmpty()) { toast("Введите профиль"); return; }
+            if (raw.isEmpty()) { toast(RouteText.t("Введите профиль")); return; }
             boolean choose = id==null && !RouteService.active;
             store(next -> {
                 String target = Profiles.put(next,id,label,raw,choose);
@@ -630,20 +630,20 @@ public final class MainActivity extends Activity {
                 dialog.dismiss();
                 if (choose) closeProfiles();
                 else if (profiles.getVisibility()==View.VISIBLE) refreshProfiles();
-                toast("Профиль сохранён");
+                toast(RouteText.t("Профиль сохранён"));
             },false);
         });
     }
 
     private void validate(JSONObject data,String id) throws Exception {
         if (!Core.validate(this,Profiles.connection(data,id)))
-            throw new IllegalArgumentException("Проверьте профиль, режим IPv4 и список исключений.");
+            throw new IllegalArgumentException(RouteText.t("Проверьте профиль, режим IPv4 и список исключений."));
     }
     private void toggle() {
         error("");
         if (RouteService.active) {
             try { startService(new Intent(this,RouteService.class).setAction(RouteService.STOP)); }
-            catch (Exception e) { error("Система не приняла команду отключения."); }
+            catch (Exception e) { error(RouteText.t("Система не приняла команду отключения.")); }
             return;
         }
         if (Profiles.selected(settings)==null) { editProfile(null,""); return; }
@@ -680,7 +680,7 @@ public final class MainActivity extends Activity {
                     }
                 });
             } catch (IllegalArgumentException e) { runOnUiThread(() -> failure(e.getMessage())); }
-            catch (Exception e) { runOnUiThread(() -> failure("Не удалось проверить или сохранить настройки.")); }
+            catch (Exception e) { runOnUiThread(() -> failure(RouteText.t("Не удалось проверить или сохранить настройки."))); }
         },"RouteVPN settings").start();
     }
     private void failure(String message) {
@@ -696,10 +696,10 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
         if (code == 1 && result == RESULT_OK) startVPN();
-        else if (code == 1) error("Подключение отменено.");
+        else if (code == 1) error(RouteText.t("Подключение отменено."));
     }
     private void startVPN() {
         try { startForegroundService(new Intent(this,RouteService.class)); }
-        catch (Exception e) { error("Система не разрешила запуск VPN."); }
+        catch (Exception e) { error(RouteText.t("Система не разрешила запуск VPN.")); }
     }
 }

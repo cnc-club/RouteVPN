@@ -73,7 +73,7 @@ final class Core {
     static String rules(Context ctx, String text) throws Exception {
         if (text.trim().isEmpty()) return "";
         byte[] data = text.getBytes(StandardCharsets.UTF_8);
-        if (data.length > 512 * 1024) throw new IllegalArgumentException("Список больше 512 КБ.");
+        if (data.length > 512 * 1024) throw new IllegalArgumentException(RouteText.t("Список больше 512 КБ."));
         Core core = new Core(ctx, "rules");
         ScheduledFuture<?> timeout = core.killAfter(10);
         try {

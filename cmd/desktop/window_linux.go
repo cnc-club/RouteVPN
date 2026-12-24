@@ -14,6 +14,7 @@ import (
 	"github.com/zalando/go-keyring"
 	"golang.org/x/sys/unix"
 	"routevpn/internal/control"
+	"routevpn/internal/locale"
 )
 
 func init() {
@@ -32,13 +33,13 @@ func runProfileCheck(context.Context, string, bool) string { return "" }
 func windowsModuleState() string                           { return "" }
 func changeWindowsModule(bool) error                       { return control.Denied }
 func serviceCommand(string) bool                           { return false }
-func alert(message string)                                 { fmt.Fprintln(os.Stderr, message) }
+func alert(message string)                                 { fmt.Fprintln(os.Stderr, locale.Current.Message(message)) }
 func openAccount()                                         { go exec.Command("xdg-open", "https://my.redshieldvpn.com/").Run() }
 func entry() string                                        { return filepath.Join(dataDir, "open.html") }
 
 func openPage() {
 	file := entry()
-	fmt.Fprintln(os.Stdout, "Открыть RouteVPN в браузере:", file)
+	fmt.Fprintln(os.Stdout, locale.T("Открыть RouteVPN в браузере:"), file)
 	go func() {
 		if err := exec.Command("xdg-open", file).Run(); err != nil {
 			_ = exec.Command("gio", "open", file).Run()
@@ -127,4 +128,13 @@ func privateFile(path, content string) error {
 		return closeErr
 	}
 	return os.Rename(f.Name(), path)
+}
+
+func systemLanguage() string {
+	for _, name := range []string{"LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"} {
+		if value := os.Getenv(name); value != "" {
+			return value
+		}
+	}
+	return "en"
 }

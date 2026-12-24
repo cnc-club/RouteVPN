@@ -28,7 +28,7 @@ private final class QRSession: NSObject, ObservableObject, AVCaptureMetadataOutp
     private let queue = DispatchQueue(label: "club.cnc.routevpn.qr")
     private var configured = false // session queue only
     private var active = false     // main queue only
-    @Published var hint = "Наведите камеру на QR-код VLESS или WireGuard"
+    @Published var hint = NSLocalizedString("Наведите камеру на QR-код VLESS или WireGuard", comment: "")
     @Published var scanned: SavedProfile?
 
     func start() {
@@ -48,7 +48,7 @@ private final class QRSession: NSObject, ObservableObject, AVCaptureMetadataOutp
     }
 
     private func denied() {
-        hint = "Разрешите камеру в настройках iPhone или добавьте профиль вручную."
+        hint = NSLocalizedString("Разрешите камеру в настройках iPhone или добавьте профиль вручную.", comment: "")
     }
 
     private func configure() {
@@ -83,7 +83,7 @@ private final class QRSession: NSObject, ObservableObject, AVCaptureMetadataOutp
 
     private func unavailable() {
         DispatchQueue.main.async { [weak self] in
-            self?.hint = "Камера недоступна. Добавьте профиль вручную."
+            self?.hint = NSLocalizedString("Камера недоступна. Добавьте профиль вручную.", comment: "")
         }
     }
 
@@ -101,7 +101,7 @@ private final class QRSession: NSObject, ObservableObject, AVCaptureMetadataOutp
             scanned = entry
             return
         }
-        hint = "Нужен QR-код со ссылкой VLESS или конфигурацией WireGuard."
+        hint = NSLocalizedString("Нужен QR-код со ссылкой VLESS или конфигурацией WireGuard.", comment: "")
     }
 }
 
@@ -117,7 +117,7 @@ struct QRScanner: View {
                 #if os(iOS)
                 CameraPreview(session: camera.session)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .accessibilityLabel("Камера для сканирования QR-кода")
+                    .accessibilityLabel(NSLocalizedString("Камера для сканирования QR-кода", comment: ""))
                 #endif
             }
         }

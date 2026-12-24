@@ -50,7 +50,7 @@ final class QRScanner extends Dialog implements TextureView.SurfaceTextureListen
             return insets.consumeSystemWindowInsets();
         });
         hint = new TextView(activity);
-        hint.setText("Наведите камеру на QR-код VLESS или WireGuard");
+        hint.setText(RouteText.t("Наведите камеру на QR-код VLESS или WireGuard"));
         hint.setTextColor(Color.WHITE);
         hint.setTextSize(18);
         hint.setGravity(Gravity.CENTER);
@@ -61,7 +61,7 @@ final class QRScanner extends Dialog implements TextureView.SurfaceTextureListen
         view.setSurfaceTextureListener(this);
         root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         Button cancel = new Button(activity);
-        cancel.setText("Отмена");
+        cancel.setText(RouteText.t("Отмена"));
         cancel.setTextColor(0xff86edcc);
         cancel.setTextSize(17);
         cancel.setAllCaps(false);
@@ -155,7 +155,7 @@ final class QRScanner extends Dialog implements TextureView.SurfaceTextureListen
             main.post(() -> {
                 if (stopped) return;
                 if (!supported(text)) {
-                    hint.setText("Нужен QR-код со ссылкой VLESS или конфигурацией WireGuard");
+                    hint.setText(RouteText.t("Нужен QR-код со ссылкой VLESS или конфигурацией WireGuard"));
                     return;
                 }
                 dismiss();
@@ -193,7 +193,7 @@ final class QRScanner extends Dialog implements TextureView.SurfaceTextureListen
     private void unavailable() {
         if (stopped) return;
         dismiss();
-        Toast.makeText(activity,"Не удалось открыть камеру. Добавьте профиль вручную.",Toast.LENGTH_LONG).show();
+        Toast.makeText(activity,RouteText.t("Не удалось открыть камеру. Добавьте профиль вручную."),Toast.LENGTH_LONG).show();
     }
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t,int width,int height) {}
     @Override public void onSurfaceTextureUpdated(SurfaceTexture t) {}

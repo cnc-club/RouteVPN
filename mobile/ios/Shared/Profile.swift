@@ -119,7 +119,7 @@ struct ProfileLibrary: Codable {
             library.rules = old.rules
             library.allowIPv6 = old.allowIPv6
             if !old.profile.isEmpty {
-                let entry = SavedProfile(name: old.name.isEmpty ? "Мой профиль" : old.name, profile: old.profile)
+                let entry = SavedProfile(name: old.name.isEmpty ? NSLocalizedString("Мой профиль", comment: "") : old.name, profile: old.profile)
                 library.profiles = [entry]
                 library.selectedID = entry.id
             }
@@ -167,13 +167,13 @@ enum Failure: LocalizedError {
     case invalid, storage, tunnel, update, running, inactive, exhausted
     var errorDescription: String? {
         switch self {
-        case .inactive: return "Включите хотя бы один профиль."
-        case .exhausted: return "За два круга подключиться не удалось. VPN выключен."
-        case .invalid: return "Проверьте профиль, режим IPv4 и список исключений."
-        case .running: return "Для смены или изменения профиля отключите VPN."
-        case .storage: return "Не удалось открыть общую Связку ключей."
-        case .tunnel: return "Не удалось запустить туннель. Проверьте разрешение VPN."
-        case .update: return "Список сохранён, но служба не подтвердила обновление."
+        case .inactive: return NSLocalizedString("Включите хотя бы один профиль.", comment: "")
+        case .exhausted: return NSLocalizedString("За два круга подключиться не удалось. VPN выключен.", comment: "")
+        case .invalid: return NSLocalizedString("Проверьте профиль, режим IPv4 и список исключений.", comment: "")
+        case .running: return NSLocalizedString("Для смены или изменения профиля отключите VPN.", comment: "")
+        case .storage: return NSLocalizedString("Не удалось открыть общую Связку ключей.", comment: "")
+        case .tunnel: return NSLocalizedString("Не удалось запустить туннель. Проверьте разрешение VPN.", comment: "")
+        case .update: return NSLocalizedString("Список сохранён, но служба не подтвердила обновление.", comment: "")
         }
     }
 }

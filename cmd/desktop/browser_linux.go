@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"routevpn/internal/control"
+	"routevpn/internal/locale"
 )
 
 //go:embed linux.js
@@ -29,8 +30,8 @@ func browserPage(html string) string {
 	script := control.Token()
 	html = strings.ReplaceAll(html, nonce, script)
 	html = strings.Replace(html, "default-src 'none';", "default-src 'none'; connect-src 'self';", 1)
-	html = strings.Replace(html, "const token='"+script+"';", bridge, 1)
-	html = strings.Replace(html, "</header>", `<button class="link" id="quit" title="Отключить VPN и выйти из RouteVPN">Выйти</button></header>`, 1)
+	html = strings.Replace(html, "const token='"+script+"';", locale.Current.UI(bridge), 1)
+	html = strings.Replace(html, "</header>", locale.Current.UI(`<button class="link" id="quit" title="[[i18n:Отключить VPN и выйти из RouteVPN:i18n]]">[[i18n:Выйти:i18n]]</button></header>`), 1)
 	return html
 }
 

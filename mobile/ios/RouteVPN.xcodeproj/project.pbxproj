@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		FABCDE00000000000000000A /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = FABCDE000000000000000000 /* Localizable.strings */; };
+		FABCDE000000000000000014 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = FABCDE000000000000000000 /* Localizable.strings */; };
+		FABCDE00000000000000000B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = FABCDE000000000000000001 /* InfoPlist.strings */; };
 		0BB21B65ADC3B7DF20CA2FD6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8FEE5419FF60ABC8357644F8 /* Assets.xcassets */; };
 		2D2517D74C9F75A6420A79F1 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A10029036C3C5C39017B1F8 /* Profile.swift */; };
 		5BAB91FC61E1874BC70F1105 /* RouteVPNApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CAF51E7DA9D131505581E7E /* RouteVPNApp.swift */; };
@@ -43,6 +46,16 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		FABCDE000000000000000064 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		FABCDE000000000000000065 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		FABCDE000000000000000066 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		FABCDE000000000000000067 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		FABCDE000000000000000068 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt"; path = "pt.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		FABCDE000000000000000069 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		FABCDE00000000000000006A /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		FABCDE00000000000000006B /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		FABCDE00000000000000006C /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "es"; path = "es.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		FABCDE00000000000000006D /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt"; path = "pt.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		0821C46263BC7E82E8E4A292 /* RouteVPN.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RouteVPN.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		28BCD5A56A6E868A16DD5B32 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		3A10029036C3C5C39017B1F8 /* Profile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Profile.swift; sourceTree = "<group>"; };
@@ -94,6 +107,8 @@
 				8CAF51E7DA9D131505581E7E /* RouteVPNApp.swift */,
 				812C763ED8744A61B9F28407 /* QRScanner.swift */,
 				8FEE5419FF60ABC8357644F8 /* Assets.xcassets */,
+				FABCDE000000000000000000 /* Localizable.strings */,
+				FABCDE000000000000000001 /* InfoPlist.strings */,
 				5B12E91660A4684596A1A32E /* Info.plist */,
 				4FF755DA315050E19516D74A /* RouteVPN.entitlements */,
 			);
@@ -205,6 +220,10 @@
 			knownRegions = (
 				en,
 				Base,
+				ru,
+				"zh-Hans",
+				es,
+				pt,
 			);
 			mainGroup = EAB7EF8C87E0D0321525AA51;
 			minimizedProjectReferenceProxies = 0;
@@ -225,6 +244,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				0BB21B65ADC3B7DF20CA2FD6 /* Assets.xcassets in Resources */,
+				FABCDE00000000000000000A /* Localizable.strings in Resources */,
+				FABCDE00000000000000000B /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -232,6 +253,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FABCDE000000000000000014 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -310,6 +332,33 @@
 			targetProxy = 13BD0F8B509E5749CCD7B934 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		FABCDE000000000000000000 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				FABCDE000000000000000064 /* en */,
+				FABCDE000000000000000065 /* ru */,
+				FABCDE000000000000000066 /* zh-Hans */,
+				FABCDE000000000000000067 /* es */,
+				FABCDE000000000000000068 /* pt */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		FABCDE000000000000000001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				FABCDE000000000000000069 /* en */,
+				FABCDE00000000000000006A /* ru */,
+				FABCDE00000000000000006B /* zh-Hans */,
+				FABCDE00000000000000006C /* es */,
+				FABCDE00000000000000006D /* pt */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		25972E815A5ACE84CF787EEF /* Debug */ = {

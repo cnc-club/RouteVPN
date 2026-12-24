@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 	"routevpn/internal/control"
+	"routevpn/internal/locale"
 )
 
 func runProfileCheck(ctx context.Context, id string, allowIPv6 bool) string {
@@ -54,7 +55,7 @@ func openAccount() {
 	windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr("https://my.redshieldvpn.com/"), nil, nil, windows.SW_SHOW)
 }
 func alert(message string) {
-	windows.MessageBox(0, windows.StringToUTF16Ptr(message), windows.StringToUTF16Ptr("RouteVPN"), windows.MB_ICONERROR)
+	windows.MessageBox(0, windows.StringToUTF16Ptr(locale.Current.Message(message)), windows.StringToUTF16Ptr("RouteVPN"), windows.MB_ICONERROR)
 }
 func runWindow(html string) {
 	local, _ := os.UserCacheDir()
@@ -151,4 +152,12 @@ func setLogin(on bool) error {
 		return loginErr
 	}
 	return nil
+}
+
+func systemLanguage() string {
+	names, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME)
+	if err == nil && len(names) > 0 {
+		return names[0]
+	}
+	return "en"
 }

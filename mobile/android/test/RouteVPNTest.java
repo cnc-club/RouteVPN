@@ -179,7 +179,7 @@ public class RouteVPNTest {
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
         draw(activity,"android-connected");
         Button button = ReflectionHelpers.getField(activity,"connect");
-        assertEquals("Отключить",button.getText().toString());
+        assertEquals(RouteText.t("Отключить"),button.getText().toString());
         button.performClick();
         Intent stop = shadowOf(app).getNextStartedService();
         assertEquals(RouteService.STOP,stop.getAction());
