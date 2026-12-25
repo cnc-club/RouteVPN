@@ -52,7 +52,7 @@ func ExtractRules(text string) ([]string, error) {
 	return out, nil
 }
 
-var nextURL = regexp.MustCompile(`(?i)[,;|](https?://|ftp://)`)
+var nextURL = regexp.MustCompile(`(?i)[,;|](https?://|ftp://|ssh://)`)
 var urlTail = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://[^\s/?#<>"'«»()]+)[/?#][^\s<>"'«»]*`)
 var bracketIP = regexp.MustCompile(`\[([0-9A-Fa-f.]*:[0-9A-Fa-f:.]+)\](?::[0-9]+)?`)
 
@@ -72,6 +72,9 @@ func extractHost(token string) string {
 	// path, query or fragment for additional bypass domains.
 	authority := false
 	if scheme, tail, ok := strings.Cut(s, "://"); ok && !strings.ContainsAny(scheme, "/?#") {
+		if scheme == "ssh" {
+			return rule(s)
+		}
 		if scheme != "http" && scheme != "https" && scheme != "ftp" {
 			return ""
 		}

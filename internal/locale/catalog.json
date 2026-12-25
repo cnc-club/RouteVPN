@@ -236,6 +236,7 @@
   ["Команда недоступна.","Command unavailable.","命令不可用。","Comando no disponible.","Comando indisponível."],
   ["Сначала добавьте профиль.","Add a profile first.","请先添加配置。","Añade un perfil primero.","Adicione um perfil primeiro."],
   ["Сетевой модуль завершил работу. Подключитесь заново.","Network module stopped. Reconnect.","网络模块已停止，请重新连接。","El módulo de red se detuvo. Vuelve a conectar.","O módulo de rede parou. Reconecte."],
+  ["Не удалось настроить DNS для исключений. Подключитесь заново.","Could not set up DNS for bypass domains. Reconnect.","无法为直连域名配置 DNS。请重新连接。","No se pudo configurar el DNS de las excepciones. Vuelve a conectar.","Não foi possível configurar o DNS das exceções. Reconecte."],
   ["Другой VPN уже управляет маршрутами. Отключите его перед запуском RouteVPN.","Another VPN controls routing. Disconnect it before starting RouteVPN.","其他 VPN 正在管理路由。请先断开再启动 RouteVPN。","Otra VPN controla las rutas. Desconéctala antes de iniciar RouteVPN.","Outra VPN controla as rotas. Desconecte-a antes de iniciar o RouteVPN."],
   ["Круг %d/2 · %d из %d · %s","Round %d/2 · %d of %d · %s","第 %d/2 轮 · %d/%d · %s","Ronda %d/2 · %d de %d · %s","Rodada %d/2 · %d de %d · %s"],
   ["Проверьте системные маршруты и другие VPN.","Check system routes and other VPNs.","请检查系统路由和其他 VPN。","Revisa las rutas del sistema y otras VPN.","Verifique as rotas do sistema e outras VPNs."],

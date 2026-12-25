@@ -8,16 +8,46 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 )
 
+// SSH links can contain a repository path. Only use the server and port,
+// never pass the link or its contents to a shell or an SSH client.
+func sshTarget(input string, port int) (string, int) {
+	s := strings.TrimSpace(input)
+	if strings.HasPrefix(strings.ToLower(s), "ssh://") {
+		u, err := url.Parse(s)
+		if err != nil || u.Host == "" || strings.HasSuffix(u.Host, ":") {
+			return "", 0
+		}
+		if _, password := u.User.Password(); password {
+			return "", 0
+		}
+		if u.Port() != "" {
+			port, _ = strconv.Atoi(u.Port())
+		}
+		s = u.Hostname()
+	} else if host, p, err := net.SplitHostPort(s); err == nil {
+		n, err := strconv.ParseUint(p, 10, 16)
+		if err != nil {
+			return "", 0
+		}
+		s, port = host, int(n)
+	}
+	if port < 1 || port > 65535 {
+		return "", 0
+	}
+	return hostname(s), port
+}
+
 // CheckSSH is a separate, explicit action. It checks one address using the
 // running routes. It never opens an SSH session, reads keys or retries direct.
 func CheckSSH(parent context.Context, input string, port int, rules []string, allowIPv6 bool) string {
-	host := hostname(strings.TrimSpace(input))
-	if host == "" || port < 1 || port > 65535 {
+	host, port := sshTarget(input, port)
+	if host == "" {
 		return "Укажите имя сервера или IP без логина и порт от 1 до 65535."
 	}
 	iface := interfaceName()

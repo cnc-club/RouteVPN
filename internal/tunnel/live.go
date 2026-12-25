@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -15,7 +16,8 @@ const addressTag = "bypass-networks"
 // Only the worker picks the directory. It is never supplied by the UI.
 // No credentials or complete core configuration are written here.
 type LiveRules struct {
-	dir string
+	dir     string
+	domains []string
 }
 
 func NewLiveRules(dir string, rules []string) (*LiveRules, error) {
@@ -87,5 +89,30 @@ func (r *LiveRules) Update(lines []string) error {
 			return err
 		}
 	}
+	r.domains = domains
 	return nil
+}
+
+// DNSDomains lists the suffixes a split DNS resolver needs. A resolver for
+// *.example.org also receives queries for the apex, but the core still
+// applies the original wildcard when deciding which addresses to bypass.
+func (r *LiveRules) DNSDomains() []string {
+	names := make([]string, 0, len(r.domains))
+	seen := make(map[string]bool, len(r.domains))
+	for _, suffix := range r.domains {
+		name := strings.TrimPrefix(suffix, ".")
+		if name != "" && !seen[name] {
+			names = append(names, name)
+			seen[name] = true
+		}
+	}
+	return slices.DeleteFunc(names, func(name string) bool {
+		for {
+			_, parent, ok := strings.Cut(name, ".")
+			if !ok || seen[parent] {
+				return ok
+			}
+			name = parent
+		}
+	})
 }

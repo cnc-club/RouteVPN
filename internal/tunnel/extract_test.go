@@ -20,6 +20,7 @@ func TestExtractRules(t *testing.T) {
 		{"письмо user@example.org https://user:password@invalid.test/ vless://example.org@private.test:443 #заголовок https://good.test/a.png", []string{"good.test"}},
 		{"https://sub.example.com/path?redirect=https://unlisted.test https://another.test/link#foreign.org", []string{"sub.example.com", "another.test"}},
 		{"example.org/test?next=https://unlisted.test https://a.test/p,https://b.test/x;https://c.test/", []string{"example.org", "a.test", "b.test", "c.test"}},
+		{"ssh://git.example.org:2022,ssh://git@other.example.org:2200/team/project.git?url=ignored.test ssh://u:p@bad.test", []string{"git.example.org", "other.example.org"}},
 		{"  \n ", []string{}},
 	} {
 		actual, err := ExtractRules(tc.input)

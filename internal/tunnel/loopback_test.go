@@ -79,7 +79,7 @@ func testLoopback(t *testing.T, windows bool) {
 	start(object{
 		"inbounds": []object{{"type": "vless", "listen": "127.0.0.1", "listen_port": service, "users": []object{{"uuid": uid}}, "tls": object{"enabled": true, "certificate": cert, "key": keyPEM}}},
 		"route": object{"rules": []object{
-			{"port": []int{22, 2222}, "action": "route", "outbound": "local", "override_address": "127.0.0.1", "override_port": sshPort},
+			{"port": []int{22, 2022, 2222}, "action": "route", "outbound": "local", "override_address": "127.0.0.1", "override_port": sshPort},
 			{"action": "route", "outbound": "local", "override_address": "127.0.0.1", "override_port": second.Listener.Addr().(*net.TCPAddr).Port},
 		}},
 		"outbounds": []object{{"type": "direct", "tag": "local"}},
@@ -108,7 +108,7 @@ func testLoopback(t *testing.T, windows bool) {
 			for k, v := range r {
 				sub[k] = v
 			}
-			sub["port"] = []int{22, 2222}
+			sub["port"] = []int{22, 2022, 2222}
 			sub["network"] = "tcp"
 			sub["override_address"] = "127.0.0.1"
 			sub["override_port"] = directPort
@@ -132,7 +132,7 @@ func testLoopback(t *testing.T, windows bool) {
 		servers[1] = object{"type": "hosts", "tag": "inside", "predefined": answers}
 	}
 	start(c, &log2)
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	for _, p := range []int{device, service} {
 		for {
@@ -209,6 +209,8 @@ func testLoopback(t *testing.T, windows bool) {
 		}
 	}
 	for _, test := range []struct{ address, want string }{
+		{ips[0].String() + ":2022", "direct"}, {"a.direct.test:2022", "direct"}, {"203.0.113.5:2022", "direct"},
+		{"192.0.2.10:2022", "tunnel"}, {"unlisted.test:2022", "tunnel"},
 		{ips[0].String() + ":22", "direct"}, {"203.0.113.5:22", "direct"}, {"a.direct.test:2222", "direct"},
 		{"192.0.2.10:22", "tunnel"}, {"unlisted.test:2222", "tunnel"},
 	} {

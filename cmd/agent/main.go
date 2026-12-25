@@ -176,6 +176,8 @@ func serve(c net.Conn, core string) {
 		retryCode := "next-failed"
 		apply := false
 		crashed := false
+		var dns bypassDNS
+		dnsReady := false
 	loop:
 		for {
 			select {
@@ -185,7 +187,8 @@ func serve(c net.Conn, core string) {
 					break loop
 				}
 				if open {
-					if err := live.Update(next.Rules); err != nil {
+					if err := live.Update(next.Rules); err != nil ||
+						(dnsReady && next.AllowIPv6 == req.AllowIPv6 && !dns.apply(live)) {
 						_ = live.Update(req.Rules)
 						if !status("rules-error") {
 							ok = false
@@ -215,6 +218,14 @@ func serve(c net.Conn, core string) {
 					break loop
 				}
 				if code == "online" {
+					// The DNS peer exists only after this core has started and
+					// its routes have passed the connection check.
+					if !dnsReady && !dns.apply(live) {
+						status("dns-error")
+						ok = false
+						break loop
+					}
+					dnsReady = true
 					testing = false
 					failures = 0
 				}
@@ -225,6 +236,7 @@ func serve(c net.Conn, core string) {
 			}
 		}
 		stopProbe()
+		dns.close()
 		if !crashed {
 			signalStop(cmd)
 			select {

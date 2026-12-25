@@ -761,6 +761,8 @@ attempts:
 					return "Обнаружен другой VPN. Отключите его и попробуйте снова."
 				case "damaged":
 					return control.Damaged.Error()
+				case "dns-error":
+					return "Не удалось настроить DNS для исключений. Подключитесь заново."
 				case "invalid":
 					return "Ядро отклонило параметры подключения. Проверьте профиль VPN."
 				case "failed":

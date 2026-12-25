@@ -11,6 +11,16 @@ import (
 // macOS keeps the core's automatic route tracking.
 func routeSource(netip.Addr) uplink { return uplink{} }
 
+// DeviceDNS returns only the DNS peer of our own active TUN. Never install
+// a system resolver pointing at this address on a physical LAN.
+func DeviceDNS() string {
+	peer := netip.MustParseAddr(tun4).Next()
+	if iface := interfaceName(); strings.HasPrefix(iface, "utun") && via(peer) == iface {
+		return peer.String()
+	}
+	return ""
+}
+
 func via(ip netip.Addr) string {
 	family := "-inet"
 	if ip.Is6() {

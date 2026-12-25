@@ -350,17 +350,31 @@ $('select').onchange=run(()=>send('select',{Value:$('select').value}));
 $('ipv4').onchange=run(()=>send('ipv4',{Value:$('ipv4').checked?'yes':'no'}));
 $('login').onchange=run(()=>send('login',{Value:$('login').checked?'yes':'no'}));
 function resetReport(){delete $('report').dataset.asked;$('report').hidden=true}
+// Keep checking SSH an explicit choice, even for an ssh:// link.
+function splitSSHPort(){
+ if(!$('ssh').checked)return;
+ const value=$('target').value.trim();
+ const match=value.match(/^ssh:\/\/(?:[^@:/?#\s]+@)?(\[[\da-f:.]+\]|[^@:/?#\s]+):(\d+)(?:[/?#].*)?$/i)
+   || value.match(/^(\[[\da-f:.]+\]|[^@:/?#\s]+):(\d+)$/i);
+ if(!match)return;
+ $('target').value=match[1].replace(/^\[|\]$/g,'');
+ $('sshPort').value=match[2];
+}
 $('ssh').onchange=()=>{
  const ssh=$('ssh').checked;
  resetReport();$('portRow').hidden=!ssh;$('sshPort').disabled=!ssh;
+ splitSSHPort();
  $('routeInfo').hidden=ssh;$('sshInfo').hidden=!ssh;
  $('target').placeholder=ssh?'[[i18n:Сервер или IP без логина:i18n]]':'[[i18n:Домен или IP:i18n]]';
 };
-$('target').oninput=$('sshPort').oninput=resetReport;
+$('sshPort').oninput=resetReport;
+$('target').oninput=e=>{resetReport();if(e.inputType==='insertFromPaste')splitSSHPort()};
+$('target').onchange=splitSSHPort;
 $('inspect').onclick=()=>{$('ssh').checked=false;$('ssh').onchange();$('diagnosis').showModal();render();$('target').focus()};
 $('diagnosis').onclose=()=>{if(state.Monitoring)send('cancelCheck').catch(warn)};
 $('testProfile').onclick=run(async()=>{$('report').dataset.asked='vless';await send('testProfile')});
 $('inspectForm').onsubmit=run(async()=>{
+ splitSSHPort();
  $('report').dataset.asked='1';
  const ssh=$('ssh').checked;
  await send(ssh?'ssh':'inspect',{Value:$('target').value.trim(),Port:ssh?Number($('sshPort').value):0});

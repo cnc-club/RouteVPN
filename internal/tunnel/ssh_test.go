@@ -7,10 +7,41 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestSSHTarget(t *testing.T) {
+	for _, tc := range []struct {
+		input, host string
+		port        int
+	}{
+		{"git.example.org", "git.example.org", 2222},
+		{"ssh://git.example.org:2022", "git.example.org", 2022},
+		{"ssh://git@GIT.example.org:2022/team/project.git", "git.example.org", 2022},
+		{"git.example.org:2022", "git.example.org", 2022},
+		{"192.0.2.1:2022", "192.0.2.1", 2022},
+		{"[2001:db8::1]:2022", "2001:db8::1", 2022},
+		{"2001:db8::2", "2001:db8::2", 2222},
+	} {
+		host, port := sshTarget(tc.input, 2222)
+		if host != tc.host || port != tc.port {
+			t.Errorf("target %s: %s %d", tc.input, host, port)
+		}
+		rules, err := Rules([]string{tc.input})
+		if err != nil || !slices.Equal(rules, []string{tc.host}) {
+			t.Errorf("rule %s: %v %v", tc.input, rules, err)
+		}
+	}
+	for _, input := range []string{"ssh://user:pass@bad.test:2022", "ssh://:2022", "host.test:0", "ssh://host.test:65536", "ssh://host.test:", "ssh://host.test:abc", "ssh://host.test:22@bad.test"} {
+		if host, _ := sshTarget(input, 22); host != "" || rule(input) != "" {
+			t.Errorf("accepted invalid target %q", input)
+		}
+	}
+}
 
 func TestSSHRoute(t *testing.T) {
 	rules := []string{"example.org", "203.0.113.8", "192.0.2.0/24"}
@@ -98,9 +129,11 @@ func TestSSHConfig(t *testing.T) {
 			if r["action"] != "sniff" {
 				continue
 			}
+			if !reflect.DeepEqual(r["port"], []any{float64(22), float64(2022), float64(2222)}) {
+				t.Fatal("SSH and web detection must agree on SSH ports")
+			}
 			if r["sniffer"].([]any)[0] == "ssh" {
-				ports := r["port"].([]any)
-				if !seenDirect || r["network"] != "tcp" || r["timeout"] != "10ms" || len(ports) != 2 || ports[0] != float64(22) || ports[1] != float64(2222) {
+				if !seenDirect || r["network"] != "tcp" || r["timeout"] != "10ms" {
 					t.Fatal("SSH handling missing or before direct rules")
 				}
 				seenSSH = true

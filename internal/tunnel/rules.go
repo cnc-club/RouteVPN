@@ -16,6 +16,8 @@ func rule(s string) string {
 			return ""
 		}
 		s = u.Hostname()
+	} else if strings.HasPrefix(s, "ssh://") || strings.Count(s, ":") == 1 || strings.HasPrefix(s, "[") {
+		s, _ = sshTarget(s, 22)
 	}
 	if ip, e := netip.ParseAddr(s); e == nil && ip.Zone() == "" {
 		return ip.Unmap().String()

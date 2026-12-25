@@ -1,6 +1,7 @@
 """Build release files from a fresh staging directory on macOS."""
 
 import argparse
+import errno
 import hashlib
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import plistlib
 import shutil
 import subprocess
 import tempfile
+import time
 from xml.etree import ElementTree
 
 import dmgbuild
@@ -52,6 +54,19 @@ def mac_installer(stage, app, output):
     run("diff", "-qr", app, component / "Payload/RouteVPN.app")
 
 
+def detach_disk(mount):
+    # Spotlight or a recent signature check can briefly hold the read-only
+    # volume open. Unmount before TemporaryDirectory tries to clean its tree.
+    for attempt in range(5):
+        try:
+            run("hdiutil", "detach", "-quiet", mount)
+            return
+        except subprocess.CalledProcessError as error:
+            if error.returncode != errno.EBUSY or attempt == 4:
+                raise
+            time.sleep(1)
+
+
 def mac_disk(stage, app, output):
     for scale, suffix in ((1, ""), (2, "@2x")):
         run("rsvg-convert", "-w", str(640 * scale), "-o", stage / f"background{suffix}.png",
@@ -78,7 +93,7 @@ def mac_disk(stage, app, output):
         if os.readlink(mount / "Applications") != "/Applications":
             raise ValueError("Incorrect Applications link on the disk image")
     finally:
-        run("hdiutil", "detach", "-quiet", mount)
+        detach_disk(mount)
 
 
 def windows_setup(stage, output):

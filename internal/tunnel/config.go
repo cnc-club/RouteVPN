@@ -184,7 +184,7 @@ func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) 
 	routes = append(routes, object{"ip_cidr": privateRanges, "action": "route", "outbound": "direct"})
 	// Limit the first-payload wait for server-first SSH clients, including
 	// VLESS early data. No protocol detection may select the direct outbound.
-	sshPorts := []int{22, 2222}
+	sshPorts := []int{22, 2022, 2222}
 	routes = append(routes, object{"network": "tcp", "port": sshPorts, "action": "sniff", "sniffer": []string{"ssh"}, "timeout": "10ms"})
 	if dynamic || len(domains) > 0 {
 		routes = append(routes,
