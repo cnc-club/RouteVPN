@@ -76,7 +76,7 @@ universal(){
 (
  cd "$core"
  universal sing-box ./cmd/sing-box "-buildid= -X github.com/sagernet/sing-box/constant.Version=$V" \
-   -buildvcs=false -tags with_gvisor,with_quic,with_wireguard,with_utls
+   -buildvcs=false -tags with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api
 )
 codesign --force --sign - --timestamp=none --options runtime --identifier local.routevpn.core "$BIN/sing-box"
 core_hash="-X routevpn/internal/control.CoreSHA=$(digest "$BIN/sing-box")"

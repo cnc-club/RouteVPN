@@ -57,7 +57,11 @@ func readRequests(c io.Reader, requests chan<- tunnel.Request, done <-chan struc
 		if json.Unmarshal(s.Bytes(), &r) != nil {
 			return
 		}
-		if r.Update && !r.Next && r.Profile == "" && profile != "" {
+		if r.Refresh {
+			if profile == "" || r.Update || r.Next || r.Profile != "" || len(r.Rules) != 0 || r.AllowIPv6 {
+				return
+			}
+		} else if r.Update && !r.Next && r.Profile == "" && profile != "" {
 			r.Profile = profile
 		} else if !r.Update && r.Profile != "" && r.Next == (profile != "") {
 			profile = r.Profile
@@ -138,6 +142,12 @@ func serve(c net.Conn, core string) {
 			status("failed")
 			return
 		}
+		api, e := newProbe()
+		if e != nil || api.Port == probe.Port {
+			status("failed")
+			return
+		}
+		live.EnableRefresh(api)
 		cfg, e := live.Build(req, probe)
 		if e == nil {
 			checkCtx, cancel := context.WithTimeout(session, 10*time.Second)
@@ -178,10 +188,29 @@ func serve(c net.Conn, core string) {
 		crashed := false
 		var dns bypassDNS
 		dnsReady := false
+		var refresh *tunnel.Refresher
+		var closeResolver func()
+		var job *tunnel.RefreshJob
+		var finished <-chan struct{}
 	loop:
 		for {
 			select {
+			case <-finished:
+				finished = nil
+				if !status(fmt.Sprintf("refresh-%d", job.Result)) {
+					ok = false
+					break loop
+				}
 			case next, open := <-requests:
+				if open && next.Refresh {
+					if refresh == nil {
+						status("refresh-3")
+						continue
+					}
+					job = refresh.Start()
+					finished = job.Done
+					continue
+				}
 				if open && (testing || !next.Update) {
 					ok = false
 					break loop
@@ -197,6 +226,9 @@ func serve(c net.Conn, core string) {
 						continue
 					}
 					if next.AllowIPv6 == req.AllowIPv6 {
+						if refresh != nil {
+							refresh.Update(live)
+						}
 						req = next
 						if !status("rules-ok") {
 							ok = false
@@ -225,6 +257,11 @@ func serve(c net.Conn, core string) {
 						ok = false
 						break loop
 					}
+					if !dnsReady {
+						resolver, closeIdle := desktopResolver(api, live.DualStack())
+						closeResolver = closeIdle
+						refresh = tunnel.NewRefresher(live, resolver)
+					}
 					dnsReady = true
 					testing = false
 					failures = 0
@@ -236,6 +273,10 @@ func serve(c net.Conn, core string) {
 			}
 		}
 		stopProbe()
+		if refresh != nil {
+			refresh.Close()
+			closeResolver()
+		}
 		dns.close()
 		if !crashed {
 			signalStop(cmd)
@@ -269,6 +310,10 @@ func serve(c net.Conn, core string) {
 		}
 		select {
 		case next, open := <-requests:
+			if open && next.Refresh {
+				status("refresh-3")
+				continue
+			}
 			if !open || !next.Update {
 				return
 			}

@@ -6,17 +6,19 @@ RouteVPN 是一款支持分流的 VPN 客户端，适用于 macOS、Windows、Li
 
 请从自己的服务器或服务商获取 VLESS 链接或 WireGuard 配置。RouteVPN 支持 Red Shield VPN 等服务商，与这些服务商没有隶属关系。
 
-**界面语言** · 当前源码支持简体中文、俄语、英语、西班牙语和葡萄牙语，默认跟随系统语言。下列安装包发布于此次翻译之前。
+**界面语言** · 当前源码支持简体中文、俄语、英语、西班牙语和葡萄牙语，默认跟随系统语言。
+
+点击**刷新路由**即可重新解析列表中的域名，无需重新连接 VPN。隧道每 24 小时自动刷新一次，现有连接不受影响。
 
 | 平台 | 下载 |
 | --- | --- |
-| macOS 12.5+ · Intel / Apple Silicon | [稳定版 1.5.1](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.1) · [DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.dmg) · [PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.pkg) |
-| Windows 10/11 x64 | 预览版 · [EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64-Setup.exe) · [ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64.zip) |
-| Linux x86-64 | 预览版 · [tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Linux-x86_64.tar.gz) · [俄语版 Linux 指南](docs/linux.md) |
-| Android 9+ ARM64 | [APK 1.0 alpha 4](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Android-1.0-alpha4-arm64.apk) |
-| iPhone · iOS 16+ | [Xcode](mobile/ios) |
+| macOS 12.5+ · Intel / Apple Silicon | [稳定版 1.5.3](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.3) · [DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.dmg) · [PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.pkg) |
+| Windows 10/11 x64 | [EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Windows-x64-Setup.exe) · [ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Windows-x64.zip) |
+| Linux x86-64 | [tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-Linux-x86_64.tar.gz) · [俄语版 Linux 指南](docs/linux.md) |
+| Android 9+ ARM64 | [APK 1.5.3](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Android-arm64.apk) |
+| iPhone · iOS 16+ | [Xcode](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-iPhone-Xcode.zip) |
 
-[所有版本](https://github.com/cnc-club/RouteVPN/releases) · [SHA-256 · macOS](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.1) · [SHA-256 · 预览版](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.0-preview.1)
+[所有版本](https://github.com/cnc-club/RouteVPN/releases) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/SHA256SUMS.txt)
 
 | 桌面版 | Android · 直连列表 | Android · 配置 |
 | :---: | :---: | :---: |

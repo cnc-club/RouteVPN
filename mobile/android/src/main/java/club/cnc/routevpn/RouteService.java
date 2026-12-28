@@ -14,6 +14,9 @@ public final class RouteService extends VpnService {
     static final String STOP = "club.cnc.routevpn.STOP", UPDATE = "club.cnc.routevpn.UPDATE";
     static volatile String status = RouteText.t("VPN выключен");
     static volatile boolean active, ready;
+    static final String REFRESH = "club.cnc.routevpn.REFRESH";
+    static volatile boolean refreshing;
+    static volatile String refreshMessage = "";
     static volatile String checkingID;
     // Written and consumed on the main thread, including after a quick disconnect.
     static String winner;
@@ -62,6 +65,12 @@ public final class RouteService extends VpnService {
             if (!closed && worker != null) worker.update(rules);
         }
 
+        void refresh() throws IOException {
+            Core worker;
+            synchronized (this) { worker = core; }
+            if (!closed && worker != null) worker.send(new byte[]{7},1);
+        }
+
         synchronized void close() {
             if (closed) return;
             closed = true;
@@ -89,7 +98,20 @@ public final class RouteService extends VpnService {
             disconnect(RouteText.t("VPN выключен"));
             return START_NOT_STICKY;
         }
+        if (REFRESH.equals(action)) {
+            Session s = current;
+            if (s == null) stopSelf();
+            else if (ready && !refreshing) {
+                refreshing = true;
+                tasks.execute(() -> {
+                    try { s.refresh(); }
+                    catch (IOException ignored) { main.post(() -> refreshed(s,3)); }
+                });
+            }
+            return START_NOT_STICKY;
+        }
         if (UPDATE.equals(action)) {
+            refreshMessage = "";
             Session s = current;
             if (s == null) stopSelf();
             else if (ready) tasks.execute(() -> {
@@ -192,13 +214,28 @@ public final class RouteService extends VpnService {
             while (!s.closed) {
                 byte[] packet = c.receive();
                 if (s.closed) return;
-                if (packet.length == 1) {
+                if (packet.length == 2 && packet[0] == 7) {
+                    main.post(() -> refreshed(s,packet[1]));
+                } else if (packet.length == 1) {
                     main.post(() -> {
                         if (s == current) status = packet[0] == 2 ? RouteText.t("Туннель включён") : RouteText.t("Маршруты не обновлены");
                     });
                 } else out.write(packet);
             }
         } catch (Exception e) { fail(s,RouteText.t("Сетевой модуль остановлен")); }
+    }
+
+    private void refreshed(Session s, int code) {
+        if (s != current) return;
+        refreshing = false;
+        switch (code) {
+            case 1: refreshMessage = RouteText.t("Маршруты обновлены"); break;
+            case 2: refreshMessage = RouteText.t("Часть доменов не ответила"); break;
+            case 4: refreshMessage = RouteText.t("Поддомены обновятся при обращении"); break;
+            case 5: refreshMessage = RouteText.t("В списке нет доменов"); break;
+            case 6: refreshMessage = RouteText.t("Обновление отменено"); break;
+            default: refreshMessage = RouteText.t("Не удалось обновить маршруты");
+        }
     }
 
     private void fail(Session s,String message) {
@@ -212,6 +249,8 @@ public final class RouteService extends VpnService {
         // the descriptor here restores routing without waiting for onDestroy.
         if (old != null) old.close();
         ready = false;
+        refreshing = false;
+        refreshMessage = "";
         checkingID = null;
         status = message;
         active = false;

@@ -16,9 +16,15 @@ const addressTag = "bypass-networks"
 // Only the worker picks the directory. It is never supplied by the UI.
 // No credentials or complete core configuration are written here.
 type LiveRules struct {
-	dir     string
-	domains []string
+	dir        string
+	domains    []string
+	controller Probe
+	dual       bool
 }
+
+// EnableRefresh is called only by the desktop worker, before Build.
+func (r *LiveRules) EnableRefresh(endpoint Probe) { r.controller = endpoint }
+func (r *LiveRules) DualStack() bool              { return r.dual }
 
 func NewLiveRules(dir string, rules []string) (*LiveRules, error) {
 	r := &LiveRules{dir: dir}

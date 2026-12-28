@@ -46,6 +46,7 @@ type Engine struct {
 	dns      adapter.DNSRouter
 	inside   adapter.DNSTransport
 	live     *tunnel.LiveRules
+	refresh  *tunnel.Refresher
 	dir      string
 	mu       sync.Mutex
 }
@@ -102,7 +103,23 @@ func (e *Engine) boot(data []byte) error {
 	if e.inside == nil {
 		return errors.New("missing tunnel DNS")
 	}
-	return e.instance.Start()
+	if err = e.instance.Start(); err != nil {
+		return err
+	}
+	outside, ok := transports.Transport("outside")
+	if !ok {
+		return errors.New("missing direct DNS")
+	}
+	if e.live != nil {
+		e.refresh = tunnel.NewRefresher(e.live, tunnel.RouteResolver{
+			Flush: func(context.Context) error { e.dns.ClearCache(); return nil },
+			Lookup: func(ctx context.Context, name string) bool {
+				addrs, err := e.dns.Lookup(ctx, name, adapter.DNSQueryOptions{Transport: outside})
+				return err == nil && len(addrs) > 0
+			},
+		})
+	}
+	return nil
 }
 
 func (e *Engine) Update(text string) error {
@@ -111,7 +128,24 @@ func (e *Engine) Update(text string) error {
 	if e.instance == nil || len(text) > 512*1024 {
 		return errors.New("unavailable")
 	}
-	return e.live.Update([]string{text})
+	if err := e.live.Update([]string{text}); err != nil {
+		return err
+	}
+	e.refresh.Update(e.live)
+	return nil
+}
+
+// Refresh can run on a background task while packets continue to flow.
+func (e *Engine) Refresh() tunnel.RefreshResult {
+	e.mu.Lock()
+	if e.instance == nil || e.refresh == nil {
+		e.mu.Unlock()
+		return tunnel.RefreshCanceled
+	}
+	job := e.refresh.Start()
+	e.mu.Unlock()
+	<-job.Done
+	return job.Result
 }
 func (e *Engine) Input(packet []byte) { e.device.input(packet) }
 func (e *Engine) Output() []byte {
@@ -126,6 +160,10 @@ func (e *Engine) Close() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.device.cancel()
+	if e.refresh != nil {
+		e.refresh.Close()
+		e.refresh = nil
+	}
 	if e.instance != nil {
 		_ = e.instance.Close()
 		e.instance = nil

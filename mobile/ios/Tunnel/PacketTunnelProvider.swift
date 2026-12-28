@@ -122,6 +122,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)? = nil) {
         lifecycle.async {
+            if self.handle != 0, messageData == Data("refresh".utf8) {
+                let id = self.handle
+                DispatchQueue.global(qos: .utility).async {
+                    let result = UInt8(RouteRefresh(id))
+                    self.lifecycle.async {
+                        completionHandler?(self.handle == id ? Data([result]) : nil)
+                    }
+                }
+                return
+            }
             guard self.handle != 0, messageData == Data("update".utf8),
                   let profile = try? Profile.load() else { completionHandler?(nil); return }
             let ok = profile.rules.withCString { RouteUpdate(self.handle, $0) }

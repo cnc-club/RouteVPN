@@ -112,6 +112,14 @@ func RouteUpdate(id C.ulonglong, text *C.char) C.int {
 	return 0
 }
 
+//export RouteRefresh
+func RouteRefresh(id C.ulonglong) C.int {
+	if e := current(id); e != nil {
+		return C.int(e.Refresh())
+	}
+	return C.int(tunnel.RefreshCanceled)
+}
+
 //export RouteStop
 func RouteStop(id C.ulonglong) {
 	session.Lock()

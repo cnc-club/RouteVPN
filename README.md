@@ -8,24 +8,24 @@ VPN-клиент для macOS, Windows, Linux и Android с раздельным
 
 ## Язык приложения
 
-В актуальных исходниках интерфейс использует язык системы. Доступны русский, английский, упрощённый китайский, испанский и португальский. В настольной версии перед запуском можно задать переменную окружения `ROUTEVPN_LANG` со значением `ru`, `en`, `zh`, `es` или `pt`. Опубликованные ниже версии вышли до добавления переводов.
+В актуальных исходниках интерфейс использует язык системы. Доступны русский, английский, упрощённый китайский, испанский и португальский. В настольной версии перед запуском можно задать переменную окружения `ROUTEVPN_LANG` со значением `ru`, `en`, `zh`, `es` или `pt`.
 
-## RouteVPN 1.5.1 для Mac
+## RouteVPN 1.5.3 для Mac
 
-[Скачать DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.dmg) · [Установщик PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.pkg) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/SHA256SUMS.txt) · [Последний стабильный выпуск](https://github.com/cnc-club/RouteVPN/releases/latest)
+[Скачать DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.dmg) · [Установщик PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.pkg) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/SHA256SUMS.txt) · [Последний стабильный выпуск](https://github.com/cnc-club/RouteVPN/releases/latest)
 
-Стабильная версия для macOS 12.5 и новее подходит для Intel и Apple Silicon. Рядом с названием RouteVPN теперь видны номер версии и дата сборки. [Как установить из DMG и запустить нужную копию](#установка-из-dmg)
+Стабильная версия для macOS 12.5 и новее подходит для Intel и Apple Silicon. В этом выпуске можно [обновлять маршруты без переподключения](#обновление-маршрутов). [Как установить из DMG и запустить нужную копию](#установка-из-dmg)
 
-## Предварительные выпуски для других систем
+## RouteVPN 1.5.3 для других систем
 
 | Платформа | Скачать |
 | --- | --- |
-| Windows 10/11 x64 | [Установщик EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64-Setup.exe) · [Переносной ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64.zip) |
-| Linux x86-64 | [Универсальный архив .tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Linux-x86_64.tar.gz) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/SHA256SUMS.txt) · [Как запустить](docs/linux.md) |
-| Android 9 и новее, ARM64 | [APK 1.0 alpha 4](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Android-1.0-alpha4-arm64.apk) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/SHA256SUMS.txt) |
-| iPhone с iOS 16 и новее | [Проект Xcode с исходниками](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-iPhone-Xcode.zip) |
+| Windows 10/11 x64 | [Установщик EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Windows-x64-Setup.exe) · [Переносной ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Windows-x64.zip) |
+| Linux x86-64 | [Универсальный архив .tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-Linux-x86_64.tar.gz) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/SHA256SUMS.txt) · [Как запустить](docs/linux.md) |
+| Android 9 и новее, ARM64 | [APK 1.5.3](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Android-arm64.apk) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/SHA256SUMS.txt) |
+| iPhone с iOS 16 и новее | [Проект Xcode с исходниками](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-iPhone-Xcode.zip) |
 
-[Все выпуски](https://github.com/cnc-club/RouteVPN/releases) · [SHA-256 для 1.5.0 preview 1](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/SHA256SUMS.txt) · [Мобильные версии](mobile/README.md)
+[Все выпуски](https://github.com/cnc-club/RouteVPN/releases) · [SHA-256 для 1.5.3](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/SHA256SUMS.txt) · [Мобильные версии](mobile/README.md)
 
 На телефоне можно хранить несколько профилей VLESS и WireGuard. Нажмите **Профили**, чтобы выбрать сервер или добавить профиль вручную либо по QR-коду. Камера включается только при сканировании. При смене приложения главный экран остаётся виден, а открытые данные профиля скрываются.
 
@@ -115,9 +115,9 @@ cd RouteVPN
 
 ## Установка из DMG
 
-1. [Скачайте DMG для Mac](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.dmg). Завершите важные сетевые сеансы. Если RouteVPN уже работает, выберите **RouteVPN → Завершить RouteVPN** или нажмите **⌘Q**. При выходе VPN отключится. Красная кнопка закрывает только окно.
+1. [Скачайте DMG для Mac](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.dmg). Завершите важные сетевые сеансы. Если RouteVPN уже работает, выберите **RouteVPN → Завершить RouteVPN** или нажмите **⌘Q**. При выходе VPN отключится. Красная кнопка закрывает только окно.
 2. Откройте образ и перетащите **RouteVPN** на значок **Applications** («Программы»). При обновлении подтвердите замену. Извлеките образ в Finder.
-3. В Finder нажмите **⇧⌘G**, введите `/Applications` и нажмите **Return**. Дважды щёлкните **RouteVPN**. Сверьте версию и дату сборки рядом с названием программы. Для этого выпуска версия должна быть **1.5.1**.
+3. В Finder нажмите **⇧⌘G**, введите `/Applications` и нажмите **Return**. Дважды щёлкните **RouteVPN**. Сверьте версию и дату сборки рядом с названием программы. Для этого выпуска версия должна быть **1.5.3**.
 4. Если в Dock остался старый значок, уберите его и [закрепите запущенное приложение](https://support.apple.com/ru-ru/guide/mac-help/mh35859/mac) через **Параметры → Оставить в Dock**.
 
 В личной папке `~/Applications` может остаться другая копия. Одновременно работает только один экземпляр. Если был настроен автозапуск старой копии, выключите его в ней перед выходом и включите в новой. Для точного запуска из Терминала после выхода из старой версии выполните
@@ -126,7 +126,7 @@ cd RouteVPN
 open /Applications/RouteVPN.app
 ```
 
-[Установщик PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.pkg) тоже размещает приложение в `/Applications`. Приложение подписано локально, пакет PKG без подписи издателя. Нотариальной проверки Apple нет. [Рекомендации Apple при предупреждении системы](https://support.apple.com/ru-ru/102445). При первом подключении macOS может снова запросить подтверждение для сетевого модуля и доступ к Связке ключей.
+[Установщик PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.pkg) тоже размещает приложение в `/Applications`. Приложение подписано локально, пакет PKG без подписи издателя. Нотариальной проверки Apple нет. [Рекомендации Apple при предупреждении системы](https://support.apple.com/ru-ru/102445). При первом подключении macOS может снова запросить подтверждение для сетевого модуля и доступ к Связке ключей.
 
 ## Предыдущий стабильный выпуск 1.3
 
@@ -209,6 +209,12 @@ open /Applications/RouteVPN.app
 
 Ядро считывает обновления из двух временных файлов в закрытой папке сеанса. Один содержит домены, другой — IP и подсети. В них нет ключей. Добавление и удаление адресов не требует переподключения VPN. Изменения действуют для новых соединений после перечитывания правил. Браузер может использовать прежнее соединение или сохранённый результат DNS. Если это важно, закройте старое соединение и откройте новое.
 
+## Обновление маршрутов
+
+При включённом VPN нажмите **Обновить маршруты** в разделе **Без VPN**. Каждые 24 часа работы туннеля RouteVPN делает это автоматически. Ручное обновление начинает отсчёт заново. Переподключаться не нужно. Уже открытые сеансы остаются на прежнем адресе.
+
+RouteVPN очищает кэш DNS ядра, сохраняет служебные адреса и заново запрашивает IP каждого явно указанного домена через DNS прямого подключения. Если указаны и `example.org`, и `git.example.org`, обновятся оба. Имена под маской `*.example.org` разрешаются при обращении. Отдельные IP и подсети остаются без изменений. Если часть имён не разрешилась, VPN продолжает работать, и обновление можно повторить.
+
 ## SSH
 
 Обычные правила действуют и для SSH. Если подключаетесь по IP, для прямого маршрута добавьте этот IP или его подсеть. Если используете имя, укажите фактический домен сервера. Псевдоним из `~/.ssh/config` может отличаться от `HostName`. Порт сам по себе не даёт права на обход VPN.
@@ -238,7 +244,7 @@ open /Applications/RouteVPN.app
 
 - macOS хранит секреты профилей в «Связке ключей». Чтобы запомнить разрешение для выбранного профиля, в запросе «Связки ключей» для RouteVPN выберите [«Разрешать всегда»](https://developer.apple.com/documentation/security/access-control-lists). При смене локально подписанной версии macOS может повторно запросить доступ к профилю. Windows шифрует ключи через DPAPI текущего пользователя.
 - Метаданные профилей, имена серверов, адреса исключений и выбор автоподключения хранятся в `~/Library/Application Support/RouteVPN/settings.json` или `%APPDATA%\RouteVPN\settings.json`. Не публикуйте эту папку и исходные ссылки провайдера.
-- Отдельный процесс запускает [sing-box 1.14.9](https://github.com/SagerNet/sing-box/releases/tag/v1.14.9) с проверкой SHA-256. В Windows проверяется также [библиотека `libcronet.dll`](https://sing-box.sagernet.org/installation/build-from-source/), которая поставляется вместе с ядром. Конфигурация передаётся через стандартный ввод. Интерфейс использует встроенные WebKit или WebView2, локальный веб-сервер не нужен.
+- Отдельный процесс запускает [sing-box 1.14.9](https://github.com/SagerNet/sing-box/releases/tag/v1.14.9) с проверкой SHA-256. В Windows проверяется также [библиотека `libcronet.dll`](https://sing-box.sagernet.org/installation/build-from-source/), которая поставляется вместе с ядром. Конфигурация передаётся через стандартный ввод. На Mac и Windows интерфейс использует WebKit или WebView2. Для обновления DNS на компьютере сетевой модуль обращается к API ядра на случайном порту `127.0.0.1` с отдельным ключом текущего сеанса. На телефоне приложение обращается к ядру напрямую.
 - Для обычных имён по умолчанию используется DNS over HTTPS Cloudflare через VPN. WireGuard использует первый подходящий DNS из профиля, если он указан. Для адреса VPN-сервера и прямых соединений используется Cloudflare DNS по прямому каналу. Для сопоставления исключений ядро может возвращать локальные синтетические адреса.
 - При подключении к VPN на компьютере проверяются `example.org` и выборочные маршруты. Для последующего наблюдения и диагностики используются `cp.cloudflare.com/generate_204` и `www.gstatic.com/generate_204`. Если оба адреса недоступны, клиент может дополнительно отправить запрос HEAD к `https://1.1.1.1/` для диагностики. Все эти запросы идут через отдельный локальный SOCKS-вход со случайным паролем и принудительной отправкой через VPN.
 
@@ -264,7 +270,7 @@ python3 -m venv .build/packages-env
 .build/packages-env/bin/python scripts/package.py --mac-only
 ```
 
-Скрипт проверяет подписи обеих архитектур в распакованном PKG и на подключённом DMG. Результат записывается в `dist/RouteVPN-1.5.2/`. Для полного комплекта с установщиком Windows и двумя ZIP дополнительно установите NSIS и 7-Zip (`brew install makensis sevenzip`) и запустите `scripts/package.py` без `--mac-only`.
+Скрипт проверяет подписи обеих архитектур в распакованном PKG и на подключённом DMG. Результат записывается в `dist/RouteVPN-1.5.3/`. Для полного комплекта с установщиком Windows и двумя ZIP дополнительно установите NSIS и 7-Zip (`brew install makensis sevenzip`) и запустите `scripts/package.py` без `--mac-only`.
 
 Скрипты сборки настольного приложения берут версию из `scripts/Info.plist` и записывают в программу дату сборки по UTC. При ручном запуске через `go run` без этих данных рядом с названием отображается `dev`.
 

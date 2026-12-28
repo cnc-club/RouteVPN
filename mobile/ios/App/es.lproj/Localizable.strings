@@ -3,7 +3,9 @@
 "VLESS или WireGuard" = "VLESS o WireGuard";
 "VPN выключен" = "VPN desactivada";
 "· выкл." = "· inactivo";
+"Автоматически раз в сутки" = "Cada 24 horas";
 "Без VPN" = "Sin VPN";
+"В списке нет доменов" = "No hay dominios en la lista";
 "Включите хотя бы один профиль." = "Activa al menos un perfil.";
 "Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз." = "Elige el perfil inicial. Activa los que quieras probar. Si no hay conexión, se repetirá la ronda una vez.";
 "Готово" = "Listo";
@@ -21,14 +23,18 @@
 "Наведите камеру на QR-код VLESS или WireGuard" = "Apunta al QR de VLESS o WireGuard";
 "Название" = "Nombre";
 "Не удалось запустить туннель. Проверьте разрешение VPN." = "No se pudo iniciar el túnel. Comprueba el permiso de VPN.";
+"Не удалось обновить маршруты" = "No se pudieron actualizar las rutas";
 "Не удалось открыть общую Связку ключей." = "No se pudo abrir el llavero compartido.";
 "Новый профиль" = "Nuevo perfil";
 "Нужен QR-код со ссылкой VLESS или конфигурацией WireGuard." = "Usa un QR con enlace VLESS o configuración de WireGuard.";
+"Обновить маршруты" = "Actualizar rutas";
+"Обновление отменено" = "Actualización cancelada";
 "Обновляем маршруты…" = "Actualizando rutas…";
 "Один адрес на строку. Список общий для всех профилей." = "Una dirección por línea. La lista se aplica a todos los perfiles.";
 "Отключение…" = "Desconectando…";
 "Отключить" = "Desconectar";
 "Отмена" = "Cancelar";
+"Поддомены обновятся при обращении" = "Los subdominios se actualizarán al usarlos";
 "Подключение…" = "Conectando…";
 "Подключить" = "Conectar";
 "Показать данные профиля" = "Mostrar datos del perfil";
@@ -50,3 +56,4 @@
 "Удалить" = "Eliminar";
 "Удалить профиль" = "Eliminar perfil";
 "Удалить профиль?" = "¿Eliminar perfil?";
+"Часть доменов не ответила" = "Algunos dominios no se resolvieron";

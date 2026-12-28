@@ -71,6 +71,37 @@ func TestRulesWithoutReconnect(t *testing.T) {
 	}
 }
 
+func TestRefreshKeepsConnection(t *testing.T) {
+	client, worker := net.Pipe()
+	defer client.Close()
+	defer worker.Close()
+	a := new(App)
+	if a.action(request{Action: "refresh"}) == nil {
+		t.Fatal("refresh while disconnected")
+	}
+	s := &session{conn: client, rules: []string{"one.example"}}
+	a.Status, a.Since, a.session = "online", 123, s
+	a.AllowIPv6, a.Pending = true, true
+	received := make(chan tunnel.Request, 1)
+	go func() {
+		var req tunnel.Request
+		if json.NewDecoder(worker).Decode(&req) == nil {
+			received <- req
+		}
+		close(received)
+	}()
+	if err := a.action(request{Action: "refresh"}); err != nil {
+		t.Fatal(err)
+	}
+	got := <-received
+	if !got.Refresh || got.Profile != "" || got.Update || got.Next || got.AllowIPv6 || len(got.Rules) != 0 {
+		t.Fatal("refresh should carry no configuration")
+	}
+	if !a.Refreshing || a.session != s || a.Since != 123 || s.allowIPv6 || !a.Pending || a.Status != "online" || a.action(request{Action: "refresh"}) == nil {
+		t.Fatal("changed running profile, address family or started twice")
+	}
+}
+
 func TestEditProfile(t *testing.T) {
 	var a App
 	file := filepath.Join(t.TempDir(), "settings.json")

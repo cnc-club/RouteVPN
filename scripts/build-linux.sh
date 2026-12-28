@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 root=$PWD
 version=1.14.9
 source scripts/desktop-version.sh
-tags=with_gvisor,with_quic,with_wireguard,with_utls
+tags=with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api
 export GOOS=linux GOARCH=amd64 GOAMD64=v1 CGO_ENABLED=0
 export COPYFILE_DISABLE=1
 mkdir -p .build dist

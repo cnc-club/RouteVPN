@@ -56,6 +56,8 @@ type State struct {
 	Since                    int64
 	Pending                  bool
 	UpdatingRules            bool
+	Refreshing               bool
+	RefreshMessage           string
 	RetryRules               bool
 	Login                    bool
 	Monitoring               bool
@@ -467,6 +469,7 @@ func (a *App) action(q request) error {
 	case "auto":
 		next.Auto = q.Value == "yes" && len(next.Profiles) > 0
 	case "rules":
+		a.RefreshMessage = ""
 		values, e := tunnel.Rules(q.Rules)
 		if e != nil {
 			return e
@@ -476,6 +479,18 @@ func (a *App) action(q request) error {
 			return err
 		}
 		return a.syncRules()
+	case "refresh":
+		s := a.session
+		if s == nil || s.conn == nil || s.stopping || a.Status != "online" || a.UpdatingRules || a.RetryRules || a.Refreshing {
+			return busy
+		}
+		s.conn.SetWriteDeadline(time.Now().Add(3 * time.Second))
+		if err := json.NewEncoder(s.conn).Encode(tunnel.Request{Refresh: true}); err != nil {
+			return errors.New("Не удалось обновить маршруты")
+		}
+		a.Refreshing = true
+		a.RefreshMessage = ""
+		return nil
 	case "connect":
 		return a.connect()
 	case "stop":
@@ -551,6 +566,7 @@ func dispatch(input string) string {
 	r.Error = locale.Current.Message(r.Error)
 	r.State.Report = locale.Current.Message(r.State.Report)
 	r.State.Message = locale.Current.Message(r.State.Message)
+	r.State.RefreshMessage = locale.Current.Message(r.State.RefreshMessage)
 	b, _ := json.Marshal(r)
 	return string(b)
 }
@@ -633,6 +649,7 @@ func (a *App) run(ctx context.Context, s *session, candidates []Profile) {
 		}
 		a.session = nil
 		a.UpdatingRules, a.RetryRules = false, false
+		a.Refreshing, a.RefreshMessage = false, ""
 		a.Pending = false
 		a.Since = 0
 		a.Status = "off"
@@ -752,7 +769,10 @@ attempts:
 				}
 				_ = a.syncRules()
 			}
-			if code == "rules-ok" || code == "rules-error" {
+			if strings.HasPrefix(code, "refresh-") {
+				a.Refreshing = false
+				a.RefreshMessage = refreshMessage(code)
+			} else if code == "rules-ok" || code == "rules-error" {
 				a.rulesResult(code == "rules-ok")
 			} else if !a.connectionStatus(code) {
 				a.Unlock()
@@ -807,7 +827,27 @@ var probeMessages = map[string]string{
 
 // Only display locally defined messages. Clear the diagnostic on recovery,
 // and keep the original start time when a successful check is repeated.
+func refreshMessage(code string) string {
+	switch code {
+	case "refresh-1":
+		return "Маршруты обновлены"
+	case "refresh-2":
+		return "Часть доменов не ответила"
+	case "refresh-4":
+		return "Поддомены обновятся при обращении"
+	case "refresh-5":
+		return "В списке нет доменов"
+	case "refresh-6":
+		return "Обновление отменено"
+	default:
+		return "Не удалось обновить маршруты"
+	}
+}
+
 func (a *App) connectionStatus(code string) bool {
+	if code == "starting" || code == "retrying" {
+		a.Refreshing, a.RefreshMessage = false, ""
+	}
 	message, known := probeMessages[code]
 	if known {
 		code = "offline"

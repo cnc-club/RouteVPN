@@ -38,6 +38,8 @@ public final class MainActivity extends Activity {
     private LinearLayout editor, list;
     private TextView status, profile, note, count;
     private Button connect, edit, add, asText, save, copy, cancel;
+    private Button refreshRoutes;
+    private TextView refreshInfo;
     private AddressInput address, rules;
     private Switch ipv4;
     private boolean busy, loaded;
@@ -200,6 +202,13 @@ public final class MainActivity extends Activity {
         field.rightMargin = dp(8);
         entry.addView(address,field);
         add = button(entry,RouteText.t("Добавить"),BLUE,WHITE,v -> addAddress());
+        refreshRoutes = button(bypass,RouteText.t("Обновить маршруты"),PALE,BLUE,v -> {
+            if (!RouteService.ready || RouteService.refreshing) return;
+            try { startService(new Intent(this,RouteService.class).setAction(RouteService.REFRESH)); }
+            catch (Exception e) { error(RouteText.t("Не удалось обновить маршруты")); }
+        });
+        refreshInfo = text(bypass,"",13,GRAY);
+        refreshInfo.setPadding(0,dp(5),0,dp(5));
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         bypass.addView(list,size(FILL,AUTO,0));
@@ -409,6 +418,9 @@ public final class MainActivity extends Activity {
         profile.setText(exists && !on && selected.optBoolean("Disabled") ? label+" " + RouteText.t("· выкл.") : label);
         connect.setText(on ? RouteText.t("Отключить") : exists ? RouteText.t("Подключить") : RouteText.t("Добавить профиль"));
         enabled(connect,on || loaded && !busy);
+        enabled(refreshRoutes,RouteService.ready && !RouteService.refreshing && !busy && loaded && !settings.optString("Rules").trim().isEmpty());
+        refreshInfo.setText(RouteService.refreshing ? RouteText.t("Обновляем маршруты…") :
+                RouteService.refreshMessage.isEmpty() ? RouteText.t("Автоматически раз в сутки") : RouteService.refreshMessage);
         edit.setText(exists ? RouteText.t("Профили") : RouteText.t("QR-код"));
         enabled(edit,canChange());
         enabled(scan,canChange());

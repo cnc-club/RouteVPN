@@ -93,7 +93,9 @@ func main() {
 		if len(b) == 0 {
 			return
 		}
-		if b[0] == 0 {
+		if len(b) == 1 && b[0] == 7 {
+			go func() { _ = send([]byte{7, byte(e.Refresh())}) }()
+		} else if b[0] == 0 {
 			code := byte(2)
 			if e.Update(string(b[1:])) != nil {
 				code = 5

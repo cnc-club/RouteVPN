@@ -131,6 +131,22 @@ public class RouteVPNTest {
         return core;
     }
 
+    @Test public void refreshPreservesWorkerAndRuleUpdates() throws Exception {
+        Core core = runningWorker();
+        try {
+            core.update("192.0.2.1");
+            assertArrayEquals(new byte[]{2},core.receive());
+            core.send(new byte[]{7},1);
+            assertArrayEquals(new byte[]{7,5},core.receive());
+            core.update("*.example.org");
+            assertArrayEquals(new byte[]{2},core.receive());
+            core.send(new byte[]{7},1);
+            assertArrayEquals(new byte[]{7,4},core.receive());
+            core.update("next.example");
+            assertArrayEquals(new byte[]{2},core.receive());
+        } finally { core.stop(); }
+    }
+
     @Test @Config(shadows={FakeBuilder.class,FakeStore.class})
     public void failureAfterAllCandidatesClosesDevice() throws Exception {
         RouteService service = Robolectric.buildService(RouteService.class).create().get();

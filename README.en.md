@@ -6,17 +6,19 @@ RouteVPN is a split tunneling client for macOS, Windows, Linux and Android. Send
 
 Bring a VLESS link or a WireGuard configuration from your server or provider. RouteVPN works with Red Shield VPN and other providers and is independent of them.
 
-**Interface languages** · The current source follows your system language and supports English, Russian, Simplified Chinese, Spanish and Portuguese. The downloads below predate these translations.
+**Interface languages** · The current source follows your system language and supports English, Russian, Simplified Chinese, Spanish and Portuguese.
+
+Use **Refresh routes** to look up the listed domains again without reconnecting. The tunnel refreshes them automatically every 24 hours. Existing connections stay open.
 
 | Platform | Downloads |
 | --- | --- |
-| macOS 12.5+ · Intel / Apple Silicon | [Stable 1.5.1](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.1) · [DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.dmg) · [PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.1/RouteVPN-1.5.1-macOS-12.5-universal.pkg) |
-| Windows 10/11 x64 | Preview · [EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64-Setup.exe) · [ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-1.5.0-Windows-x64.zip) |
-| Linux x86-64 | Preview · [tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Linux-x86_64.tar.gz) · [Linux guide in Russian](docs/linux.md) |
-| Android 9+ ARM64 | [APK 1.0 alpha 4](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.0-preview.1/RouteVPN-Android-1.0-alpha4-arm64.apk) |
-| iPhone · iOS 16+ | [Xcode](mobile/ios) |
+| macOS 12.5+ · Intel / Apple Silicon | [Stable 1.5.3](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.3) · [DMG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.dmg) · [PKG](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-macOS-12.5-universal.pkg) |
+| Windows 10/11 x64 | [EXE](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Windows-x64-Setup.exe) · [ZIP](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Windows-x64.zip) |
+| Linux x86-64 | [tar.gz](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-Linux-x86_64.tar.gz) · [Linux guide in Russian](docs/linux.md) |
+| Android 9+ ARM64 | [APK 1.5.3](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-1.5.3-Android-arm64.apk) |
+| iPhone · iOS 16+ | [Xcode](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/RouteVPN-iPhone-Xcode.zip) |
 
-[All releases](https://github.com/cnc-club/RouteVPN/releases) · [SHA-256 · macOS](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.1) · [SHA-256 · Preview](https://github.com/cnc-club/RouteVPN/releases/tag/v1.5.0-preview.1)
+[All releases](https://github.com/cnc-club/RouteVPN/releases) · [SHA-256](https://github.com/cnc-club/RouteVPN/releases/download/v1.5.3/SHA256SUMS.txt)
 
 | Desktop | Android · Bypass VPN | Android · Profiles |
 | :---: | :---: | :---: |

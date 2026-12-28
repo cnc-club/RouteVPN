@@ -3,7 +3,9 @@
 "VLESS или WireGuard" = "VLESS or WireGuard";
 "VPN выключен" = "VPN off";
 "· выкл." = "· off";
+"Автоматически раз в сутки" = "Automatically every 24 hours";
 "Без VPN" = "Bypass VPN";
+"В списке нет доменов" = "No domains in the list";
 "Включите хотя бы один профиль." = "Enable at least one profile.";
 "Выберите первый профиль. Переключателями отметьте, какие профили пробовать. Если связи нет, повторим круг ещё раз." = "Choose the first profile. Enable those you want to try. If none connects, the list is tried once more.";
 "Готово" = "Done";
@@ -21,14 +23,18 @@
 "Наведите камеру на QR-код VLESS или WireGuard" = "Point the camera at a VLESS or WireGuard QR code";
 "Название" = "Name";
 "Не удалось запустить туннель. Проверьте разрешение VPN." = "Could not start the tunnel. Check VPN permission.";
+"Не удалось обновить маршруты" = "Could not update routes";
 "Не удалось открыть общую Связку ключей." = "Could not access the shared Keychain.";
 "Новый профиль" = "New profile";
 "Нужен QR-код со ссылкой VLESS или конфигурацией WireGuard." = "Use a QR code with a VLESS link or WireGuard configuration.";
+"Обновить маршруты" = "Refresh routes";
+"Обновление отменено" = "Refresh canceled";
 "Обновляем маршруты…" = "Updating routes…";
 "Один адрес на строку. Список общий для всех профилей." = "One address per line. This list applies to every profile.";
 "Отключение…" = "Disconnecting…";
 "Отключить" = "Disconnect";
 "Отмена" = "Cancel";
+"Поддомены обновятся при обращении" = "Subdomains will refresh on use";
 "Подключение…" = "Connecting…";
 "Подключить" = "Connect";
 "Показать данные профиля" = "Show profile data";
@@ -50,3 +56,4 @@
 "Удалить" = "Delete";
 "Удалить профиль" = "Delete profile";
 "Удалить профиль?" = "Delete profile?";
+"Часть доменов не ответила" = "Some domains did not resolve";

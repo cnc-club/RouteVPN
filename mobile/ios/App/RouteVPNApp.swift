@@ -8,6 +8,8 @@ import NetworkExtension
     @Published var status: NEVPNStatus = .disconnected
     @Published var notice = ""
     @Published var busy = true
+    @Published var refreshing = false
+    private var refreshID = UUID()
     private var loaded = false
     private var manager: NETunnelProviderManager?
     private var providerID: String { (Bundle.main.bundleIdentifier ?? "") + ".tunnel" }
@@ -45,6 +47,11 @@ import NetworkExtension
     func refresh() {
         let previous = status
         status = manager?.connection.status ?? .disconnected
+        if status != .connected && refreshing {
+            refreshID = UUID()
+            refreshing = false
+            notice = ""
+        }
         guard loaded, status == .connected || !running else { return }
         if previous != status, let saved = try? ProfileLibrary.load() {
             library = saved
@@ -140,6 +147,33 @@ import NetworkExtension
         } catch { notice = error.localizedDescription }
     }
 
+    func refreshRoutes() {
+        guard !refreshing, status == .connected, let connection = manager?.connection as? NETunnelProviderSession else { return }
+        refreshing = true
+        notice = NSLocalizedString("Обновляем маршруты…", comment: "")
+        let id = UUID()
+        refreshID = id
+        do {
+            try connection.sendProviderMessage(Data("refresh".utf8)) { [weak self] reply in
+                Task { @MainActor in
+                    guard let self, self.refreshID == id else { return }
+                    self.refreshing = false
+                    switch reply?.first {
+                    case 1: self.notice = NSLocalizedString("Маршруты обновлены", comment: "")
+                    case 2: self.notice = NSLocalizedString("Часть доменов не ответила", comment: "")
+                    case 4: self.notice = NSLocalizedString("Поддомены обновятся при обращении", comment: "")
+                    case 5: self.notice = NSLocalizedString("В списке нет доменов", comment: "")
+                    case 6: self.notice = NSLocalizedString("Обновление отменено", comment: "")
+                    default: self.notice = NSLocalizedString("Не удалось обновить маршруты", comment: "")
+                    }
+                }
+            }
+        } catch {
+            refreshing = false
+            notice = NSLocalizedString("Не удалось обновить маршруты", comment: "")
+        }
+    }
+
     func saveRules() {
         do {
             try commitRules()
@@ -206,6 +240,11 @@ private enum ProfilePage { case list, manual, scanner }
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(.secondary.opacity(0.25)))
                             Button(NSLocalizedString("Сохранить изменения", comment: "")) { model.saveRules() }
                                 .buttonStyle(.borderedProminent).disabled(model.busy || model.starting || model.library.selected == nil)
+                            Divider()
+                            Button(action: model.refreshRoutes) {
+                                Label(NSLocalizedString("Обновить маршруты", comment: ""), systemImage: "arrow.clockwise")
+                            }.disabled(model.status != .connected || model.refreshing || model.rules != model.library.rules || model.rules.isEmpty)
+                            Text(NSLocalizedString("Автоматически раз в сутки", comment: "")).font(.caption).foregroundStyle(.secondary)
                         }.padding(6)
                     }
                 }.padding(18)

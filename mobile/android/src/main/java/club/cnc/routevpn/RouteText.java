@@ -19,8 +19,10 @@ final class RouteText {
         words.put("VPN выключен", new String[]{"VPN off", "VPN 已关闭", "VPN desactivada", "VPN desligada"});
         words.put("· Выбран", new String[]{"· Selected", "· 已选择", "· Seleccionado", "· Selecionado"});
         words.put("· выкл.", new String[]{"· off", "· 已停用", "· inactivo", "· inativo"});
+        words.put("Автоматически раз в сутки", new String[]{"Automatically every 24 hours", "每 24 小时自动刷新", "Cada 24 horas", "A cada 24 horas"});
         words.put("Без VPN", new String[]{"Bypass VPN", "绕过 VPN", "Sin VPN", "Sem VPN"});
         words.put("В списке допускается до 2 000 адресов и до 512 КБ.", new String[]{"Limit of 2,000 addresses and 512 KB per list.", "每个列表最多 2,000 个地址，大小不超过 512 KB。", "La lista admite hasta 2000 direcciones y 512 KB.", "A lista aceita até 2.000 endereços e 512 KB."});
+        words.put("В списке нет доменов", new String[]{"No domains in the list", "列表中没有域名", "No hay dominios en la lista", "Nenhum domínio na lista"});
         words.put("Введите домен, IP или подсеть.", new String[]{"Enter a domain, IP address or subnet.", "请输入域名、IP 地址或子网。", "Introduce un dominio, IP o subred.", "Insira um domínio, IP ou sub-rede."});
         words.put("Введите профиль", new String[]{"Enter a profile", "请输入配置", "Introduce un perfil", "Insira um perfil"});
         words.put("Ввод пакетов VPN остановлен", new String[]{"VPN packet input stopped", "已停止接收 VPN 数据包", "Recepción de paquetes VPN detenida", "Entrada de pacotes VPN interrompida"});
@@ -41,11 +43,13 @@ final class RouteText {
         words.put("Камера недоступна. Добавьте профиль вручную или разрешите камеру в настройках.", new String[]{"Camera unavailable. Add a profile manually or enable the camera in Settings.", "相机不可用。请手动添加配置或在设置中启用相机。", "Cámara no disponible. Añade el perfil manualmente o permite el acceso en Ajustes.", "Câmera indisponível. Adicione o perfil manualmente ou ative a câmera nos Ajustes."});
         words.put("Круг %d/2 · %d из %d", new String[]{"Round %d/2 · %d of %d", "第 %d/2 轮 · %d/%d", "Ronda %d/2 · %d de %d", "Rodada %d/2 · %d de %d"});
         words.put("Маршруты не обновлены", new String[]{"Routes not updated", "路由未更新", "Rutas sin actualizar", "Rotas não atualizadas"});
+        words.put("Маршруты обновлены", new String[]{"Routes updated", "路由已更新", "Rutas actualizadas", "Rotas atualizadas"});
         words.put("Мой профиль", new String[]{"My profile", "我的配置", "Mi perfil", "Meu perfil"});
         words.put("Наведите камеру на QR-код VLESS или WireGuard", new String[]{"Point the camera at a VLESS or WireGuard QR code", "请将相机对准 VLESS 或 WireGuard 二维码", "Apunta al QR de VLESS o WireGuard", "Aponte para o QR do VLESS ou WireGuard"});
         words.put("Назад", new String[]{"Back", "返回", "Volver", "Voltar"});
         words.put("Название", new String[]{"Name", "名称", "Nombre", "Nome"});
         words.put("Не удалось запустить VPN", new String[]{"Could not start VPN", "无法启动 VPN", "No se pudo iniciar la VPN", "Não foi possível iniciar a VPN"});
+        words.put("Не удалось обновить маршруты", new String[]{"Could not update routes", "无法更新路由", "No se pudieron actualizar las rutas", "Não foi possível atualizar as rotas"});
         words.put("Не удалось открыть защищённые настройки.", new String[]{"Cannot open protected settings.", "无法打开受保护的设置。", "No se pueden abrir los ajustes protegidos.", "Não foi possível abrir os ajustes protegidos."});
         words.put("Не удалось открыть камеру. Добавьте профиль вручную.", new String[]{"Could not open camera. Add a profile manually.", "无法打开相机。请手动添加配置。", "No se pudo abrir la cámara. Añade el perfil manualmente.", "Não foi possível abrir a câmera. Adicione o perfil manualmente."});
         words.put("Не удалось передать маршруты", new String[]{"Could not send routes", "无法发送路由", "No se pudieron enviar las rutas", "Não foi possível enviar as rotas"});
@@ -54,11 +58,15 @@ final class RouteText {
         words.put("Нет разрешения на запуск VPN", new String[]{"No permission to start VPN", "无权启动 VPN", "Sin permiso para iniciar la VPN", "Sem permissão para iniciar a VPN"});
         words.put("Новый профиль", new String[]{"New profile", "新配置", "Nuevo perfil", "Novo perfil"});
         words.put("Нужен QR-код со ссылкой VLESS или конфигурацией WireGuard", new String[]{"Use a QR code with a VLESS link or WireGuard configuration", "请使用包含 VLESS 链接或 WireGuard 配置的二维码", "Usa un QR con enlace VLESS o configuración de WireGuard", "Use um QR com link VLESS ou configuração WireGuard"});
+        words.put("Обновить маршруты", new String[]{"Refresh routes", "刷新路由", "Actualizar rutas", "Atualizar rotas"});
+        words.put("Обновление отменено", new String[]{"Refresh canceled", "刷新已取消", "Actualización cancelada", "Atualização cancelada"});
+        words.put("Обновляем маршруты…", new String[]{"Updating routes…", "正在更新路由…", "Actualizando rutas…", "Atualizando rotas…"});
         words.put("Отключить", new String[]{"Disconnect", "断开连接", "Desconectar", "Desconectar"});
         words.put("Отмена", new String[]{"Cancel", "取消", "Cancelar", "Cancelar"});
         words.put("Очистить", new String[]{"Clear", "清空", "Vaciar", "Limpar"});
         words.put("Очистить весь список «Без VPN»?", new String[]{"Clear the entire bypass list?", "清空所有绕过 VPN 的地址？", "¿Vaciar la lista de excepciones?", "Limpar toda a lista de exceções?"});
         words.put("По одному адресу на строку. Из ссылок останутся только домены.", new String[]{"One address per line. Only domains are kept from links.", "每行一个地址。链接仅保留域名。", "Una dirección por línea. De los enlaces solo se conservan los dominios.", "Um endereço por linha. Dos links, só os domínios serão mantidos."});
+        words.put("Поддомены обновятся при обращении", new String[]{"Subdomains will refresh on use", "访问时将刷新子域名", "Los subdominios se actualizarán al usarlos", "Os subdomínios serão atualizados ao acessar"});
         words.put("Подключение отменено.", new String[]{"Connection canceled.", "已取消连接。", "Conexión cancelada.", "Conexão cancelada."});
         words.put("Подключение…", new String[]{"Connecting…", "正在连接…", "Conectando…", "Conectando…"});
         words.put("Подключить", new String[]{"Connect", "连接", "Conectar", "Conectar"});
@@ -86,6 +94,7 @@ final class RouteText {
         words.put("Туннель включён", new String[]{"Tunnel active", "隧道已启用", "Túnel activo", "Túnel ativo"});
         words.put("Удалить", new String[]{"Delete", "删除", "Eliminar", "Excluir"});
         words.put("Удалить профиль?", new String[]{"Delete profile?", "删除配置？", "¿Eliminar perfil?", "Excluir perfil?"});
+        words.put("Часть доменов не ответила", new String[]{"Some domains did not resolve", "部分域名解析失败", "Algunos dominios no se resolvieron", "Alguns domínios não foram resolvidos"});
     }
 
     static String t(String key) {

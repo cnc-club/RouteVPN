@@ -70,6 +70,11 @@ h2{font-weight:640;font-size:15px;letter-spacing:-.23px}
 #empty svg{width:23px;height:23px;color:#a0aec3}
 #notice{font-size:12.5px;line-height:1.45;color:#874b21;background:#fff5e6;border:1px solid #f4dfba;padding:9px 12px;border-radius:11px}
 #changes{border-top:1px solid var(--line);padding:8px 0 3px;font-size:12px;color:var(--muted)}
+#refreshRow{border-top:1px solid var(--line);padding:9px 0 3px;margin-top:4px;flex:none;color:var(--muted);font-size:12px;gap:10px}
+#refreshRow span{text-align:right;line-height:1.3}
+#refreshRoutes{flex:none;min-height:26px}
+#refreshRoutes[aria-busy=true] svg{animation:turn 1.1s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
 dialog{border:none;border-radius:21px;background:#fff;color:inherit;padding:23px;width:410px;max-width:calc(100% - 32px);max-height:94vh;box-shadow:0 20px 65px #0f254544}
 dialog::backdrop{background:#0b193f54;backdrop-filter:blur(2px)}
 dialog h2{font-size:20px;letter-spacing:-.5px}dialog p{margin-top:9px}dialog label{display:block;font-weight:550;font-size:13px;margin:17px 0 6px}
@@ -155,6 +160,7 @@ dialog #pick{margin:10px 0 3px}
 <p>[[i18n:Для новых соединений изменения действуют без перезапуска VPN.:i18n]]</p>
 <form id="ruleForm"><input type="text" id="rule" aria-label="[[i18n:Адрес для прямого подключения:i18n]]" placeholder="[[i18n:Сайт, IP или подсеть:i18n]]" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><button class="primary" type="submit">[[i18n:Добавить:i18n]]</button></form>
 <div id="list"></div>
+<div class="row" id="refreshRow"><button id="refreshRoutes" type="button" class="link" disabled><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg>[[i18n:Обновить маршруты:i18n]]</button><span id="refreshStatus" role="status"></span></div>
 <div class="row" id="changes" hidden><span id="changeText" role="status"></span><button class="link" id="apply">[[i18n:Применить:i18n]]</button></div>
 </section>
 <div class="row" id="loginRow"><label title="[[i18n:Открывать RouteVPN при входе в систему:i18n]]"><input type="checkbox" id="login" role="switch">[[i18n:Автозапуск:i18n]]</label>
@@ -278,6 +284,9 @@ function render(){
  if(off&&p.Disabled)$('detail').textContent=state.Profiles.some(item=>!item.Disabled)?'[[i18n:Начнём со следующего активного профиля:i18n]]':'[[i18n:Включите хотя бы один профиль:i18n]]';
  }
  $('changes').hidden=!state.Pending||off;
+ $('refreshRoutes').disabled=!active||!!(state.Refreshing||state.UpdatingRules||state.RetryRules)||!state.Rules?.length;
+ $('refreshRoutes').setAttribute('aria-busy',String(!!state.Refreshing));
+ $('refreshStatus').textContent=state.Refreshing?'[[i18n:Обновляем маршруты…:i18n]]':state.RefreshMessage||'[[i18n:Автоматически раз в сутки:i18n]]';
  $('changeText').textContent=state.UpdatingRules?'[[i18n:Обновляем маршруты…:i18n]]':state.RetryRules?'[[i18n:Не удалось обновить маршруты:i18n]]':'[[i18n:Для смены режима IPv4 нужно переподключение:i18n]]';
  $('apply').hidden=!!state.UpdatingRules;
  $('apply').textContent=state.RetryRules?'[[i18n:Повторить:i18n]]':'[[i18n:Переподключить:i18n]]';
@@ -381,6 +390,7 @@ $('inspectForm').onsubmit=run(async()=>{
 });
 $('auto').onchange=run(()=>send('auto',{Value:$('auto').checked?'yes':'no'}));
 $('apply').onclick=run(()=>send('apply'));
+$('refreshRoutes').onclick=run(()=>send('refresh'));
 for(const b of document.querySelectorAll('.cancel'))b.onclick=()=>b.closest('dialog').close();
 for(const b of document.querySelectorAll('.account'))b.onclick=run(()=>send('account'));
 $('pick').onclick=()=>{$('file').value='';$('file').click()};

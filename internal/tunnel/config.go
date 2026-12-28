@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/netip"
 	"runtime"
+	"strconv"
 )
 
 const fake4 = "198.18.0.0/15"
@@ -15,6 +16,7 @@ const fake6 = "2001:2::/48"
 type Request struct {
 	Profile   string
 	Update    bool
+	Refresh   bool
 	Next      bool
 	Rules     []string
 	AllowIPv6 bool
@@ -217,6 +219,22 @@ func makeConfig(req Request, probe Probe, windows bool, source func(netip.Addr) 
 	if dynamic {
 		router := out["route"].(object)
 		router["rule_set"] = live[0].sets()
+		if api := live[0].controller; probe.Port != 0 && api.Port > 0 && len(api.Password) >= 32 {
+			// Worker-only, per-process credentials. The GUI never receives
+			// the key or a general-purpose request interface.
+			out["experimental"] = object{"clash_api": object{
+				"external_controller": "127.0.0.1:" + strconv.Itoa(api.Port),
+				"secret":              api.Password,
+			}}
+			// Internal DNS queries have no device inbound. Populate the
+			// same "outside" cache used by direct connections. Health
+			// probes always retain their protected resolver, even on Windows.
+			warm := object{"type": "logical", "mode": "and", "rules": []object{
+				domainRule(object{}), {"inbound": []string{"health", "device"}, "invert": true},
+			}, "action": "route", "server": "outside"}
+			dns["rules"] = append([]object{warm}, dnsRules...)
+			live[0].dual = !v4only
+		}
 		if probe.Port == 0 {
 			// Mobile platforms supply raw packets through the OS VPN API.
 			// Don't open a SOCKS listener or manage host routes here.
